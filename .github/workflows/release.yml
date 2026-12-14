@@ -1,0 +1,145 @@
+name: PR BOT Pre-Release (b1, b2, b3, b++)
+
+on:
+  workflow_dispatch:
+    inputs:
+      improvement_note:
+        description: "Description des améliorations pour cette préversion"
+        required: false
+        default: "Itération automatique : amélioration stabilité, reconnaissance hybride et build minimal."
+      mark_stable:
+        description: "Publier en tant que Stable (uniquement après tests sur appareil réel)"
+        type: boolean
+        required: false
+        default: false
+  push:
+    tags:
+      - 'v*-b*'
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Determine unique pre-release tag (b1, b2, b3, b++)
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            LAST_B=$(git tag -l 'v0.1.0-b*' | sed 's/v0.1.0-b//' | sort -n | tail -1 || true)
+            NEXT_B=$(( ${LAST_B:-0} + 1 ))
+            if [ "${{ inputs.mark_stable }}" = "true" ]; then
+              TAG="v0.1.0"
+            else
+              TAG="v0.1.0-b${NEXT_B}"
+            fi
+          fi
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$( [[ "${TAG}" == *"-b"* ]] && echo true || echo false )" >> "$GITHUB_OUTPUT"
+
+      - name: Run Android & Web tests before building release
+        run: |
+          ./gradlew :app:testDebugUnitTest
+          ./gradlew :app:lintDebug
+          cd web && npm run lint && npm test && npm run build
+
+      - name: Configure persistent signing key if secrets exist
+        id: signing
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > my-upload-key.jks
+            echo "persistent=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "persistent=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK (Release signed if persistent keystore exists, else Debug test APK)
+        id: apk
+        env:
+          KEYSTORE_PATH: "${{ github.workspace }}/my-upload-key.jks"
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ "${{ steps.signing.outputs.persistent }}" = "true" ]; then
+            ./gradlew :app:assembleRelease
+            SRC_APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+            SIGN_NOTE="Signée avec la clé persistante configurée (mise à jour directe sans désinstallation supportée si package identique)."
+          else
+            ./gradlew :app:assembleDebug
+            SRC_APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+            SIGN_NOTE="APK DE TEST (clé debug CI) : non destinée à une mise à jour directe sans désinstallation. Configurez ANDROID_KEYSTORE_BASE64 dans les secrets GitHub."
+          fi
+          OUT_NAME="PRBot-${{ steps.version.outputs.tag }}-${{ steps.version.outputs.short_sha }}.apk"
+          cp "$SRC_APK" "$OUT_NAME"
+          SIZE_HR=$(du -h "$OUT_NAME" | cut -f1)
+          echo "apk_name=${OUT_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_size=${SIZE_HR}" >> "$GITHUB_OUTPUT"
+          echo "sign_note=${SIGN_NOTE}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate detailed release notes
+        id: notes
+        run: |
+          BUILD_DATE=$(date -u +"%Y-%m-%d %H:%M UTC")
+          RECENT_COMMITS=$(git log -n 5 --pretty=format:"- %h %s" || echo "- Commit initial")
+          cat <<EOF > release_notes.md
+          ## PR BOT — ${{ steps.version.outputs.tag }}
+
+          - **Date :** ${BUILD_DATE}
+          - **Commit exact :** \`${{ github.sha }}\`
+          - **APK :** \`${{ steps.apk.outputs.apk_name }}\` (${{ steps.apk.outputs.apk_size }})
+          - **Signature :** ${{ steps.apk.outputs.sign_note }}
+
+          ### Description des améliorations
+          ${{ inputs.improvement_note }}
+
+          ### Changements récents
+          ${RECENT_COMMITS}
+
+          ### Résultats CI réels
+          - Compilation Android : **Réussie**
+          - Tests unitaires & Robolectric (\`:app:testDebugUnitTest\`) : **Réussis en CI**
+          - Lint Android (\`:app:lintDebug\`) : **Exécuté**
+          - Version Web (\`lint\`, \`test\`, \`build\`) : **Réussie**
+
+          ### Limites non testées en CI (appareil réel requis)
+          - Service d'accessibilité et ML Kit OCR sur téléphone physique (cible prioritaire : Google Pixel 4a 4G / Android 13).
+          - Consommation batterie et comportement thermique prolongés en conditions réelles.
+
+          ### Installation & Mise à jour
+          1. Téléchargez \`${{ steps.apk.outputs.apk_name }}\` ci-dessous.
+          2. Consultez \`docs/INSTALLATION.md\` et \`docs/STABILITY_CHECKLIST.md\`.
+          EOF
+
+      - name: Publish unique GitHub Release (never overwrites prior releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "PR BOT ${{ steps.version.outputs.tag }}"
+          prerelease: ${{ steps.version.outputs.is_prerelease }}
+          body_path: release_notes.md
+          files: |
+            ${{ steps.apk.outputs.apk_name }}
+            assets/logo/prbot-icon-512.png
+            assets/logo/prbot-logo.svg

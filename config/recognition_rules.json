@@ -1,0 +1,238 @@
+{
+  "version": "1.0.0",
+  "description": "Règles configurables de reconnaissance hybride (Accessibilité + OCR + Visuel) pour PR BOT",
+  "confidenceThresholdDefault": 0.72,
+  "excludedContainers": [
+    "Comptes à découvrir",
+    "comptes a decouvrir",
+    "Suggested for you",
+    "Suggestions",
+    "Similar accounts"
+  ],
+  "rules": [
+    {
+      "stateName": "PROFILE_NOT_SUBSCRIBED",
+      "description": "Profil cible non encore suivi (bouton d'action primaire actif)",
+      "textExpressions": [
+        "suivre",
+        "follow",
+        "s'abonner",
+        "sabonner",
+        "subscribe"
+      ],
+      "excludedTextExpressions": [
+        "suivi",
+        "suivie",
+        "following",
+        "followed",
+        "abonne",
+        "abonnee",
+        "subscribed",
+        "abonnes"
+      ],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#3B5BFF", "#4150F7", "#0095F6", "#1D4ED8"],
+      "possibleShapes": ["pill", "rounded_rect", "wide_button"],
+      "minConfidence": 0.78,
+      "expectedNeighbors": ["Envoyer un message", "Message", "publications", "posts"],
+      "previousState": "TASK_IN_PROGRESS",
+      "nextState": "ACTION_REQUIRES_CONFIRMATION",
+      "allowedAction": "REQUEST_HUMAN_CONFIRMATION_OR_DEMO_CLICK",
+      "verificationMethod": "TEXT_AND_COLOR_AND_NEIGHBOR_CHECK"
+    },
+    {
+      "stateName": "PROFILE_ALREADY_SUBSCRIBED",
+      "description": "Profil cible déjà suivi (détection de doublon)",
+      "textExpressions": [
+        "suivi(e)",
+        "suivi",
+        "suivie",
+        "abonne",
+        "abonnee",
+        "abonne(e)",
+        "following",
+        "followed",
+        "subscribed",
+        "demande envoyee",
+        "requested"
+      ],
+      "excludedTextExpressions": [
+        "abonnes",
+        "followers",
+        "abonnements",
+        "s'abonner",
+        "suivre"
+      ],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#262626", "#363636", "#E5E7EB"],
+      "possibleShapes": ["pill", "rounded_rect"],
+      "minConfidence": 0.80,
+      "expectedNeighbors": ["Envoyer un message", "Message"],
+      "previousState": "TASK_IN_PROGRESS",
+      "nextState": "TASK_ALREADY_DONE",
+      "allowedAction": "RETURN_TO_TASK_VERIFICATION",
+      "verificationMethod": "DOUBLE_CHECK_TEXT_AND_CONTROL_STATE"
+    },
+    {
+      "stateName": "TASK_LIST_PAGE",
+      "description": "Page principale de liste des tâches sur pr.social/tasks",
+      "textExpressions": [
+        "taches",
+        "tasks",
+        "les mieux payees",
+        "abonnement sur instagram",
+        "places :",
+        "autres reseaux"
+      ],
+      "excludedTextExpressions": [
+        "limite horaire atteinte",
+        "aucune tache en ce moment"
+      ],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#0B0E14", "#151921", "#F97316"],
+      "possibleShapes": ["list_card", "row_item"],
+      "minConfidence": 0.70,
+      "expectedNeighbors": ["Accueil", "Mes tâches", "Portefeuille"],
+      "previousState": "BROWSER_OPENING",
+      "nextState": "TASK_DETAILS",
+      "allowedAction": "SELECT_AVAILABLE_TASK",
+      "verificationMethod": "DOMAIN_AND_MULTI_TEXT_MATCH"
+    },
+    {
+      "stateName": "TASK_AVAILABLE_CTA",
+      "description": "Bouton de démarrage actif sur la fiche détaillée",
+      "textExpressions": [
+        "commencer",
+        "start task",
+        "start"
+      ],
+      "excludedTextExpressions": [
+        "commencer dans",
+        "starting in",
+        "toutes les places sont prises"
+      ],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#EA580C", "#F97316", "#FB923C"],
+      "possibleShapes": ["wide_pill", "rounded_rect"],
+      "minConfidence": 0.78,
+      "expectedNeighbors": ["Ouvrez le profil et suivez-le", "Confirmez votre abonnement"],
+      "previousState": "TASK_DETAILS",
+      "nextState": "TASK_RESERVED",
+      "allowedAction": "START_TASK",
+      "verificationMethod": "ENABLED_AND_COLOR_AND_TEXT_CHECK"
+    },
+    {
+      "stateName": "TASK_COUNTDOWN_WAIT",
+      "description": "Bouton en compte à rebours ou chargement non cliquable",
+      "textExpressions": [
+        "commencer dans",
+        "starting in",
+        "verification...",
+        "verifying...",
+        "chargement"
+      ],
+      "excludedTextExpressions": [],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#22252C", "#2A2E37"],
+      "possibleShapes": ["wide_pill", "rounded_rect"],
+      "minConfidence": 0.75,
+      "expectedNeighbors": ["RÉCOMPENSE", "COMPTE"],
+      "previousState": "TASK_DETAILS",
+      "nextState": "TASK_AVAILABLE",
+      "allowedAction": "WAIT_WITH_TIMEOUT",
+      "verificationMethod": "TEXT_AND_DISABLED_STATE"
+    },
+    {
+      "stateName": "TASK_UNAVAILABLE_TAKEN",
+      "description": "Toutes les places ont été prises par un autre utilisateur",
+      "textExpressions": [
+        "toutes les places sont prises",
+        "quelqu'un vient de prendre la derniere place",
+        "tache suivante",
+        "all spots taken",
+        "next task"
+      ],
+      "excludedTextExpressions": [],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#92400E", "#EA580C", "#F59E0B"],
+      "possibleShapes": ["banner", "wide_pill"],
+      "minConfidence": 0.75,
+      "expectedNeighbors": ["Tâche suivante"],
+      "previousState": "TASK_AVAILABLE",
+      "nextState": "TASK_LIST",
+      "allowedAction": "ADVANCE_TO_NEXT_TASK",
+      "verificationMethod": "WARNING_BANNER_AND_NEXT_CTA"
+    },
+    {
+      "stateName": "TASK_IN_PROGRESS_VERIFY",
+      "description": "Tâche commencée prête pour ouverture lien ou vérification",
+      "textExpressions": [
+        "verifier mon abonnement",
+        "verify my follow",
+        "tache commencee",
+        "en cours"
+      ],
+      "excludedTextExpressions": [
+        "verification..."
+      ],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#EA580C", "#F97316", "#D97706"],
+      "possibleShapes": ["wide_pill", "badge"],
+      "minConfidence": 0.78,
+      "expectedNeighbors": ["Annuler la tâche", "Le lien ne fonctionne pas", "www.instagram.com"],
+      "previousState": "TASK_RESERVED",
+      "nextState": "ACTION_VERIFYING",
+      "allowedAction": "OPEN_PROFILE_OR_VERIFY",
+      "verificationMethod": "LINK_AND_BADGE_AND_CTA_CHECK"
+    },
+    {
+      "stateName": "HOURLY_RATE_LIMIT_PAUSE",
+      "description": "Pause horaire affichée sur le site ou plafond de session atteint",
+      "textExpressions": [
+        "une pause pour proteger vos comptes",
+        "limite horaire atteinte",
+        "aucune tache en ce moment",
+        "hourly limit reached",
+        "take a break"
+      ],
+      "excludedTextExpressions": [],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#F97316", "#F59E0B", "#1E293B"],
+      "possibleShapes": ["card", "badge"],
+      "minConfidence": 0.75,
+      "expectedNeighbors": ["min", "Associez un compte"],
+      "previousState": "TASK_LIST",
+      "nextState": "PAUSED",
+      "allowedAction": "ENTER_COOLDOWN_PAUSE",
+      "verificationMethod": "TIMER_AND_LIMIT_TEXT_MATCH"
+    },
+    {
+      "stateName": "SECURITY_CHECK_OR_CAPTCHA",
+      "description": "Contrôle de sécurité, CAPTCHA ou session expirée nécessitant arrêt sûr",
+      "textExpressions": [
+        "captcha",
+        "je ne suis pas un robot",
+        "i am not a robot",
+        "verification de securite",
+        "security check",
+        "confirmez que vous etes humain",
+        "session expiree",
+        "session expired",
+        "connectez-vous",
+        "se connecter",
+        "log in",
+        "sign in"
+      ],
+      "excludedTextExpressions": [],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#EF4444", "#F59E0B"],
+      "possibleShapes": ["modal", "card"],
+      "minConfidence": 0.70,
+      "expectedNeighbors": [],
+      "previousState": "ANY",
+      "nextState": "STOPPED",
+      "allowedAction": "SAFE_STOP_AND_NOTIFY_USER",
+      "verificationMethod": "SECURITY_KEYWORD_MATCH"
+    }
+  ]
+}

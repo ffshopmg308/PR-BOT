@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PR BOT — Supervision Web</title>
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/prbot-logo.svg" alt="Logo PR BOT" width="40" height="40" onerror="this.style.display='none'" />
+      <div>
+        <h1>PR BOT</h1>
+        <p class="subtitle">Console de supervision locale &amp; éditeur de règles OCR</p>
+      </div>
+    </div>
+    <div class="actions">
+      <label class="btn btn-secondary" for="jsonImport">Importer export Android (.json)</label>
+      <input type="file" id="jsonImport" accept=".json,application/json" hidden />
+      <a class="btn btn-primary" href="demo/index.html" target="_blank" rel="noopener">Ouvrir site démo</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="notice">
+      <strong>Mode local vérifié :</strong> cette interface lit uniquement des exports JSON locaux et vos fichiers de règles. Elle ne prétend pas piloter le téléphone à distance sans passerelle chiffrée dédiée.
+    </div>
+
+    <section class="grid-stats">
+      <article class="card">
+        <span class="label">Session confirmée</span>
+        <strong class="metric orange" id="statSession">0 / 50</strong>
+      </article>
+      <article class="card">
+        <span class="label">Total historique</span>
+        <strong class="metric green" id="statTotal">0</strong>
+      </article>
+      <article class="card">
+        <span class="label">Mode de fonctionnement</span>
+        <strong class="metric cyan" id="statMode">ASSISTED_CONFIRMATION</strong>
+      </article>
+      <article class="card">
+        <span class="label">Navigateur configuré</span>
+        <strong class="metric" id="statBrowser">system_default</strong>
+      </article>
+    </section>
+
+    <section class="two-col">
+      <article class="card">
+        <h2>Testeur de règles OCR (FR / EN)</h2>
+        <p class="muted">Testez la détection sans confusion entre <code>S’abonner</code> / <code>Abonné(e)</code> et <code>Follow</code> / <code>Following</code>.</p>
+        <div class="row">
+          <input type="text" id="ocrSampleInput" placeholder="Ex: S’abonner, Abonné ⌄, Following, Commencer · $0.002..." value="Abonné ⌄" />
+          <button class="btn btn-primary" id="btnTestRule">Analyser</button>
+        </div>
+        <pre class="console" id="ruleTestOutput">En attente d'analyse...</pre>
+      </article>
+
+      <article class="card">
+        <h2>Versions APK &amp; Documentation</h2>
+        <ul class="doc-list">
+          <li><strong>Préversion actuelle :</strong> <code>0.1.0-b1</code> (APK de test signée CI / locale)</li>
+          <li><strong>Analyse des captures :</strong> <code>docs/SCREENSHOT_ANALYSIS.md</code></li>
+          <li><strong>États UI :</strong> <code>docs/UI_STATES.md</code></li>
+          <li><strong>Compatibilité Android :</strong> <code>docs/ANDROID_COMPATIBILITY.md</code></li>
+          <li><strong>Sécurité &amp; vie privée :</strong> <code>docs/PRIVACY_AND_SECURITY.md</code></li>
+          <li><strong>Checklist stabilité :</strong> <code>docs/STABILITY_CHECKLIST.md</code></li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Configuration des règles (<code>recognition_rules.json</code>)</h2>
+        <button class="btn btn-secondary" id="btnDownloadRules">Télécharger JSON</button>
+      </div>
+      <textarea id="rulesEditor" rows="12" spellcheck="false"></textarea>
+    </section>
+
+    <section class="two-col">
+      <article class="card">
+        <h2>Historique des tâches (<span id="historyCount">0</span>)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Cible</th><th>Résultat</th><th>Durée</th><th>Preuve / Raison</th></tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="5" class="muted">Importez un export JSON depuis l'application Android pour afficher l'historique.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>Journaux assainis (<span id="logsCount">0</span>)</h2>
+        <div class="logs-box" id="logsBox">
+          <p class="muted">Aucun journal chargé.</p>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

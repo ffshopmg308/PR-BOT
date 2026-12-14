@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24" />
+      <stop offset="55%" stop-color="#F97316" />
+      <stop offset="100%" stop-color="#EA580C" />
+    </linearGradient>
+    <linearGradient id="lensGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7DD3FC" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0F141E" />
+  <path d="M256 68 L412 152 V282 C412 368 345 426 256 456 C167 426 100 368 100 282 V152 Z"
+        fill="none" stroke="url(#shieldGrad)" stroke-width="26" stroke-linejoin="round" />
+  <circle cx="256" cy="256" r="88" fill="none" stroke="url(#lensGrad)" stroke-width="22" />
+  <circle cx="256" cy="256" r="50" fill="none" stroke="#38BDF8" stroke-width="14" opacity="0.85" />
+  <circle cx="256" cy="256" r="22" fill="#0B0E14" />
+  <circle cx="268" cy="244" r="9" fill="#E0F2FE" />
+  <path d="M120 278 L184 242 L212 272 L256 232 L288 286 L408 170"
+        fill="none" stroke="#7DD3FC" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

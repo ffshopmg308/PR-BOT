@@ -1,0 +1,44 @@
+name: Web CI Build & Tests
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'web/**'
+      - 'config/recognition_rules.json'
+      - '.github/workflows/web-build.yml'
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - 'web/**'
+      - 'config/recognition_rules.json'
+
+jobs:
+  web-ci:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Lint Web scripts
+        run: npm run lint
+
+      - name: Run Web tests
+        run: npm test
+
+      - name: Build Web dist
+        run: npm run build
+
+      - name: Upload Web dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: prbot-web-dist-${{ github.sha }}
+          path: web/dist

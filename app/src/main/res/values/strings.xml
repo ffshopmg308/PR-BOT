@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">PR Bot</string>
+    <string name="accessibility_service_description">Analyse les éléments affichés à l\'écran (arborescence et texte visible) pour aider PR Bot à reconnaître l\'état des tâches, éviter les doublons et demander votre validation avant toute action sur un site tiers.</string>
+    <string name="notification_channel_name">État de PR Bot</string>
+    <string name="notification_channel_desc">Affiche la progression de session, les pauses configurées et les commandes d\'arrêt rapide.</string>
+</resources>

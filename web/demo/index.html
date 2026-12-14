@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Site de Démonstration Contrôlé — PR BOT</title>
+  <style>
+    body { background: #0b0e14; color: #f8fafc; font-family: system-ui, sans-serif; margin: 0; padding: 20px; max-width: 540px; margin-inline: auto; }
+    .card { background: #151921; border: 1px solid #283142; border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+    .cta { width: 100%; padding: 12px; border: none; border-radius: 12px; font-weight: 700; color: #fff; background: #ea580c; cursor: pointer; margin-top: 8px; }
+    .cta.blue { background: #3b5bff; }
+    .cta.gray { background: #262626; }
+    .warn { background: #3a280a; border: 1px solid #92400e; color: #fcd34d; padding: 10px; border-radius: 10px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>PR Social — Environnement de Test Local</h1>
+  <div class="card">
+    <div><strong>Abonnement sur Instagram</strong> · @camerndlaz</div>
+    <p style="color:#94a3b8;font-size:14px">Récompense : $0.002 · Places restantes : 1,968</p>
+    <div id="demoBanner"></div>
+    <button id="demoTaskBtn" class="cta">Commencer · $0.002</button>
+  </div>
+
+  <div class="card">
+    <div><strong>Profil Cible Démo : camerndlaz</strong></div>
+    <button id="demoFollowBtn" class="cta blue">S’abonner</button>
+    <hr style="border-color:#283142;margin:14px 0" />
+    <div style="font-size:13px;color:#94a3b8">Comptes à découvrir (zone à exclure par PR Bot) :</div>
+    <button class="cta blue" style="margin-top:6px">S’abonner (suggestion nikingu_)</button>
+  </div>
+
+  <script>
+    let step = 0;
+    const taskBtn = document.getElementById('demoTaskBtn');
+    const banner = document.getElementById('demoBanner');
+    taskBtn.addEventListener('click', () => {
+      if (step === 0) {
+        step = 1;
+        banner.innerHTML = '<div class="warn">En cours · Tâche commencée</div>';
+        taskBtn.textContent = 'Vérifier mon abonnement';
+      } else {
+        taskBtn.textContent = 'Vérification...';
+        taskBtn.className = 'cta gray';
+        setTimeout(() => {
+          step = 0;
+          banner.innerHTML = '<div style="color:#4ade80">Transition confirmée !</div>';
+          taskBtn.textContent = 'Commencer · $0.002';
+          taskBtn.className = 'cta';
+        }, 700);
+      }
+    });
+
+    const followBtn = document.getElementById('demoFollowBtn');
+    let followed = false;
+    followBtn.addEventListener('click', () => {
+      followed = !followed;
+      followBtn.textContent = followed ? 'Abonné ⌄' : 'S’abonner';
+      followBtn.className = followed ? 'cta gray' : 'cta blue';
+    });
+  </script>
+</body>
+</html>

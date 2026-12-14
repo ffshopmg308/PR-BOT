@@ -1,0 +1,13 @@
+{
+  "name": "prbot-web",
+  "version": "0.1.0-b1",
+  "private": true,
+  "description": "Interface web locale de supervision, statistiques, journaux et règles OCR pour PR BOT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/web.test.mjs",
+    "lint": "node --check src/app.js && node --check src/rules-engine.js && node --check scripts/build.mjs"
+  },
+  "license": "MIT"
+}

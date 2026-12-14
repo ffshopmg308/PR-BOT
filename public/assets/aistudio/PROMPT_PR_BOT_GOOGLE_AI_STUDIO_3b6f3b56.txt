@@ -1,0 +1,950 @@
+PROMPT PRINCIPAL — CRÉATION D’UN BOT ANDROID + VERSION WEB
+Projet : PR BOT / assistant automatisé de tâches
+Destination : Google AI Studio (GAI) — création et publication dans un dépôt GitHub
+
+======================================================================
+0. INSTRUCTION GÉNÉRALE À GOOGLE AI STUDIO
+======================================================================
+
+Tu es un ingénieur logiciel senior spécialisé en Android, Kotlin, automatisation
+d’interfaces accessibles, OCR, vision par ordinateur, applications web, tests
+automatisés, sécurité et intégration continue GitHub.
+
+Ta mission est de concevoir, coder, tester et documenter un projet COMPLET,
+PROPRE, MAINTENABLE ET INSTALLABLE, puis de le publier directement dans un
+repository GitHub appartenant à l’utilisateur.
+
+Ne te contente pas de fournir des exemples ou des extraits. Crée réellement
+les fichiers du projet, leur contenu, les ressources graphiques, les tests,
+les workflows GitHub Actions, la documentation et les versions compilables.
+
+IMPORTANT :
+- Commence par analyser tous les screenshots que je vais importer dans Google
+  AI Studio. Ils représentent l’interface et les différents états du site.
+- Ne suppose pas que les boutons gardent toujours la même taille, couleur,
+  position, langue ou formulation.
+- Ne crée pas une interface fictive qui ne correspond pas aux captures.
+- Si une information n’est pas visible dans les screenshots, indique-la comme
+  hypothèse et rends-la configurable.
+- Ne supprime pas une fonctionnalité existante sans expliquer pourquoi.
+- Ne prétends jamais qu’une fonctionnalité est testée si elle ne l’est pas.
+- Travaille par étapes, mais continue jusqu’à ce que le dépôt soit complet,
+  que les tests possibles soient exécutés et que le build soit vérifié.
+- Ne crée pas seulement un prototype visuel : crée une application fonctionnelle.
+- Le dépôt GitHub doit contenir le code source complet, les ressources et les
+  APK générées par les releases.
+- Publie directement sur la branche principale si les autorisations le permettent.
+- Ne crée pas de Pull Request sauf si je le demande explicitement.
+
+Nom du projet : PR BOT
+Nom technique conseillé : PRBot
+Langue principale de l’interface : français
+Langues de reconnaissance : français et anglais au minimum.
+Architecture : application Android native + version web de gestion et supervision.
+
+======================================================================
+1. OBJECTIF ET PÉRIMÈTRE FONCTIONNEL
+======================================================================
+
+Créer un assistant de tâches Android capable de comprendre une page web ou une
+application autorisée, d’identifier les éléments de l’interface, de reconnaître
+les états des tâches et de guider ou exécuter les actions permises.
+
+L’objectif est de réduire au maximum la surveillance humaine pour les tâches
+autorisées et répétitives, sans sacrifier la sécurité, la fiabilité, la
+transparence ou les règles des services utilisés.
+
+Le système doit :
+- analyser l’écran ;
+- identifier le site ou l’application ouverte ;
+- reconnaître les différentes pages ;
+- détecter les boutons et leurs états ;
+- comprendre les changements de texte et de présentation ;
+- choisir la bonne action selon l’état courant ;
+- vérifier visuellement et logiquement le résultat ;
+- reprendre un parcours interrompu lorsque c’est possible ;
+- détecter les erreurs, les pages inattendues et les blocages ;
+- enregistrer un historique clair ;
+- gérer les pauses et les limites configurées ;
+- s’arrêter proprement lorsqu’une action exige une validation humaine.
+
+IMPORTANT — ACTIONS SUR LES RÉSEAUX SOCIAUX :
+La reconnaissance des libellés « Suivre », « Following », « Abonné(e) »,
+« Followed », « S’abonner » ou équivalents peut être utilisée pour afficher
+l’état d’un profil et éviter les doublons. En revanche, ne développe pas de
+mécanisme destiné à effectuer en masse des abonnements, likes, follows,
+commentaires ou autres interactions artificielles sur des plateformes tierces,
+à contourner leurs protections ou à imiter un comportement humain pour éviter
+leur détection. Pour ces services, utiliser uniquement les API officielles et
+les autorisations prévues par la plateforme ; à défaut, demander une confirmation
+humaine avant toute interaction. Le mode entièrement automatique doit être
+réservé aux sites possédés par l’utilisateur ou aux environnements pour lesquels
+une autorisation explicite d’automatisation existe.
+
+======================================================================
+2. ANALYSE DES SCREENSHOTS
+======================================================================
+
+Avant de coder :
+1. Examiner chaque screenshot fourni.
+2. Regrouper les images par page et par état.
+3. Identifier les éléments communs et les différences.
+4. Repérer les boutons, textes, couleurs, icônes, menus, fenêtres modales,
+   champs, indicateurs de chargement et messages d’erreur.
+5. Identifier les transitions possibles entre les écrans.
+6. Créer une documentation de référence :
+   docs/SCREENSHOT_ANALYSIS.md
+7. Créer un tableau de reconnaissance :
+   docs/UI_STATES.md
+
+Pour chaque écran, documenter :
+- nom de l’écran ;
+- objectif ;
+- éléments visibles ;
+- texte exact reconnu ;
+- variantes possibles ;
+- position approximative ;
+- couleur dominante ;
+- taille relative ;
+- éléments cliquables ;
+- état précédent possible ;
+- état suivant attendu ;
+- critères permettant de confirmer la transition.
+
+Ne pas utiliser une position fixe comme unique méthode de reconnaissance.
+
+======================================================================
+3. RECONNAISSANCE VISUELLE ET OCR
+======================================================================
+
+Créer un moteur de reconnaissance hybride combinant :
+
+A. ACCESSIBILITÉ ANDROID
+- Lire l’arbre d’accessibilité lorsque l’application l’autorise.
+- Récupérer le texte, contentDescription, classe, identifiant de ressource,
+  état activé, visibilité, caractère cliquable et limites de chaque élément.
+- Parcourir les fenêtres interactives lorsque la configuration Android le permet.
+- Ne pas considérer un événement de clic accepté comme preuve de réussite.
+
+B. OCR
+- Utiliser une bibliothèque OCR Android maintenue, par exemple ML Kit Text
+  Recognition, en vérifiant les versions et dépendances compatibles.
+- Prendre en charge les textes français et anglais.
+- Détecter les textes même si les éléments ne sont pas exposés dans l’arbre
+  d’accessibilité.
+- Extraire les lignes, blocs, coordonnées et niveaux de confiance.
+- Gérer les accents, apostrophes, espaces, caractères manquants et erreurs OCR.
+- Prévoir une stratégie de repli lorsque l’OCR échoue.
+- Mettre en cache les résultats récents lorsque c’est utile.
+- Ne pas analyser continuellement l’écran sans nécessité : limiter la charge CPU.
+
+C. RECONNAISSANCE VISUELLE
+- Détecter les boutons par forme, contour, contraste, couleur et position relative.
+- Accepter les boutons arrondis, rectangulaires, larges ou compacts.
+- Détecter les boutons dont la taille change selon l’écran.
+- Détecter les boutons dont la couleur change selon leur état.
+- Distinguer un bouton d’un simple texte ou d’un élément décoratif.
+- Utiliser plusieurs indices en même temps : texte + forme + couleur + contexte.
+- Prévoir un seuil de confiance configurable.
+- Si la confiance est insuffisante, ne pas cliquer : demander une validation.
+
+D. FUSION DES RÉSULTATS
+Combiner :
+- arbre d’accessibilité ;
+- OCR ;
+- analyse visuelle ;
+- URL ou domaine courant, lorsqu’il est accessible ;
+- état précédent de la machine à états.
+
+Le moteur doit expliquer dans les logs pourquoi il a reconnu un élément et
+pourquoi il a choisi une action.
+
+Créer des tests avec des captures synthétiques et des exemples de textes.
+
+======================================================================
+4. VARIATIONS DES BOUTONS ET DES LIBELLÉS
+======================================================================
+
+Le moteur doit être indépendant du texte exact et de l’apparence exacte du bouton.
+
+Exemples de libellés à reconnaître comme variantes d’un même état :
+
+ÉTAT NON ABONNÉ :
+- Suivre
+- Follow
+- S’abonner
+- S'abonner
+- Subscribe
+
+ÉTAT DÉJÀ ABONNÉ :
+- Suivi(e)
+- Suivi
+- Abonné
+- Abonnée
+- Abonné(e)
+- Following
+- Followed
+- Subscribed
+
+Ne pas confondre :
+- « Suivre » avec « Suivi(e) » ;
+- « Follow » avec « Following » ;
+- « S’abonner » avec « Abonné(e) » ;
+- un bouton désactivé avec un bouton actif ;
+- un bouton de confirmation avec un bouton d’abonnement.
+
+Prendre en compte :
+- accents ou absence d’accents ;
+- apostrophe droite ou typographique ;
+- majuscules et minuscules ;
+- espaces supplémentaires ;
+- libellés tronqués ;
+- textes répartis sur plusieurs lignes ;
+- traductions différentes ;
+- changement de couleur après action ;
+- changement d’icône après action ;
+- déplacement du bouton après chargement ;
+- taille variable du bouton ;
+- affichage mobile ou bureau.
+
+Créer un fichier de configuration modifiable :
+config/recognition_rules.json
+
+Chaque règle doit pouvoir contenir :
+- nom de l’état ;
+- expressions textuelles ;
+- langues ;
+- couleurs indicatives ;
+- formes possibles ;
+- confiance minimale ;
+- éléments voisins attendus ;
+- état précédent et état suivant ;
+- action autorisée ;
+- méthode de vérification.
+
+======================================================================
+5. MACHINE À ÉTATS ET PARCOURS DES TÂCHES
+======================================================================
+
+Créer une vraie machine à états. Ne pas coder un enchaînement fragile de clics.
+
+Prévoir au minimum les états suivants, à adapter aux screenshots :
+
+- IDLE : en attente ;
+- APP_OPENING : ouverture de l’application ;
+- BROWSER_OPENING : ouverture du navigateur ;
+- PAGE_LOADING : chargement ;
+- LOGIN_REQUIRED : connexion nécessaire ;
+- TASK_LIST : liste des tâches ;
+- TASK_DETAILS : détail d’une tâche ;
+- TASK_AVAILABLE : tâche disponible ;
+- TASK_RESERVED : tâche prise/réservée ;
+- TASK_IN_PROGRESS : tâche en cours ;
+- ACTION_REQUIRES_CONFIRMATION : validation nécessaire ;
+- ACTION_EXECUTED : action envoyée ;
+- ACTION_VERIFYING : vérification du résultat ;
+- ACTION_CONFIRMED : résultat confirmé ;
+- TASK_COMPLETED : tâche terminée ;
+- TASK_ALREADY_DONE : tâche déjà effectuée ;
+- TASK_EXPIRED : tâche expirée ;
+- TASK_UNAVAILABLE : tâche indisponible ;
+- NAVIGATION_ERROR : erreur de navigation ;
+- NETWORK_ERROR : erreur réseau ;
+- CAPTCHA_OR_SECURITY_CHECK : contrôle de sécurité ;
+- SESSION_EXPIRED : session expirée ;
+- PAUSED : pause ;
+- STOPPED : arrêt ;
+- RECOVERY : récupération après interruption.
+
+Chaque transition doit avoir :
+- une condition d’entrée ;
+- une action autorisée ;
+- un délai maximal ;
+- une preuve de réussite ;
+- une stratégie de reprise ;
+- un nombre maximal de tentatives ;
+- une sortie sûre en cas d’échec.
+
+PARCOURS À PRENDRE EN CHARGE :
+- ouvrir le site ;
+- attendre le chargement ;
+- reconnaître la page courante ;
+- reconnaître une liste de tâches ;
+- ouvrir une tâche ;
+- reconnaître une tâche disponible ;
+- reconnaître une tâche déjà prise ;
+- reconnaître une tâche en cours ;
+- reconnaître une tâche terminée ;
+- reconnaître une tâche expirée ;
+- revenir à la liste ;
+- continuer avec la tâche suivante ;
+- reprendre une tâche après interruption ;
+- détecter qu’il n’y a plus de tâches ;
+- attendre puis actualiser uniquement lorsque cela est autorisé.
+
+Ne jamais supposer qu’une tâche est terminée parce qu’un clic a été envoyé.
+La confirmation doit venir d’un changement d’état visible ou d’une réponse
+fiable du site/API autorisée.
+
+======================================================================
+6. VÉRIFICATION DES PROFILS ET DOUBLONS
+======================================================================
+
+Créer un module de vérification des profils.
+
+Pour chaque profil :
+- identifier le profil cible de manière fiable ;
+- comparer le nom d’utilisateur ou l’identifiant stable ;
+- vérifier que le profil correspond bien à la tâche ;
+- détecter les profils indisponibles ;
+- détecter les pages d’erreur ;
+- reconnaître l’état déjà suivi/abonné ;
+- conserver un historique local des vérifications ;
+- éviter de répéter une tâche déjà confirmée ;
+- distinguer « déjà fait » de « résultat inconnu ».
+
+Ne jamais déduire qu’un profil est déjà suivi à partir d’une couleur seule.
+Utiliser le texte, l’état du contrôle, le contexte et une seconde vérification.
+
+Pour les actions sur les plateformes tierces, la vérification peut informer
+l’utilisateur, mais l’action doit respecter les API officielles et les règles
+de la plateforme. Pas de contournement de restrictions ou de contrôles.
+
+======================================================================
+7. NAVIGATEURS ET OUVERTURE DES LIENS
+======================================================================
+
+Ajouter un choix de navigateur dans les paramètres :
+- navigateur par défaut Android ;
+- Google Chrome ;
+- Brave ;
+- Firefox si installé ;
+- autre navigateur compatible détecté sur l’appareil.
+
+Fonctions :
+- afficher les navigateurs réellement installés ;
+- vérifier qu’un navigateur est disponible avant de le lancer ;
+- permettre de choisir le navigateur préféré ;
+- mémoriser le choix ;
+- gérer l’absence du navigateur sélectionné ;
+- gérer les liens externes ;
+- reconnaître le retour depuis le navigateur ;
+- éviter les boucles d’ouverture ;
+- vérifier que le domaine attendu est chargé.
+
+Ne pas imposer un navigateur si l’utilisateur a choisi un autre.
+
+======================================================================
+8. VERSION ANDROID ET COMPATIBILITÉ
+======================================================================
+
+Cible principale : téléphones Android, y compris appareils modestes.
+
+Étudier et documenter :
+- minSdk recommandé ;
+- targetSdk actuel ;
+- compileSdk ;
+- versions de Kotlin et Gradle ;
+- compatibilité des bibliothèques ;
+- autorisations nécessaires ;
+- limitations par version Android.
+
+Objectif de compatibilité à étudier : Android 8.0 à Android 15 et versions
+ultérieures lorsque les API et bibliothèques le permettent.
+
+Ne pas annoncer une compatibilité non testée.
+
+Priorité de test :
+- Android 13 ;
+- téléphone Google Pixel 4a 4G ;
+- appareils avec mémoire et puissance limitées.
+
+Si une fonction n’est disponible qu’à partir d’une version Android précise,
+prévoir un fallback et expliquer la limitation.
+
+Utiliser des API Android officielles. Pour les fonctions d’accessibilité,
+respecter les règles Google Play et demander une activation explicite dans
+les paramètres Android.
+
+======================================================================
+9. GESTION DE PUISSANCE ET PERFORMANCE RÉELLE
+======================================================================
+
+Créer un gestionnaire de performance mesurable, pas un simple bouton « boost ».
+
+Surveiller autant que les API Android le permettent :
+- charge CPU disponible ;
+- mémoire utilisée et mémoire disponible ;
+- état de batterie ;
+- température/état thermique lorsque l’API l’autorise ;
+- état de charge ;
+- qualité et disponibilité réseau ;
+- durée des opérations OCR ;
+- temps de réponse de l’interface ;
+- consommation approximative par cycle.
+
+Adapter dynamiquement :
+- fréquence d’analyse de l’écran ;
+- fréquence OCR ;
+- résolution des images analysées ;
+- taille des captures ;
+- nombre de traitements parallèles ;
+- délais de reprise ;
+- fréquence des vérifications.
+
+Modes :
+- Économie : réduire les analyses et la consommation.
+- Équilibré : réglage par défaut.
+- Performance : accélérer les opérations autorisées si les ressources le permettent.
+
+Ne pas prétendre augmenter réellement la puissance matérielle du téléphone.
+Ne pas modifier des réglages système protégés, rooter l’appareil ou contourner
+les protections Android. Utiliser uniquement les API accessibles et expliquer
+les limites.
+
+Afficher les métriques réellement mesurées et leur source.
+
+======================================================================
+10. PAUSES, LIMITES ET COMPTEUR DE TÂCHES
+======================================================================
+
+Prévoir un compteur de tâches configurable.
+
+Configuration initiale demandée :
+- plafond : 50 tâches ;
+- après 50 tâches : pause de 30 minutes ;
+- compteur visible : 0/50 jusqu’à 50/50 ;
+- afficher le temps restant de la pause ;
+- ne pas reprendre avant la fin de la pause ;
+- permettre à l’utilisateur d’arrêter immédiatement.
+
+IMPORTANT : le compteur doit refléter les tâches réellement confirmées comme
+terminées, pas les clics envoyés ni les tentatives échouées.
+
+Réinitialisation demandée :
+- après arrêt complet du bot, le compteur de session doit repartir à 0/50 ;
+- après fermeture inattendue ou redémarrage, détecter l’ancienne session ;
+- demander ou appliquer la règle de reprise configurée ;
+- ne pas effacer l’historique permanent ;
+- distinguer compteur de session et historique total.
+
+Prévoir deux modes :
+1. Mode session : remise à zéro après arrêt complet.
+2. Mode persistant : conservation du compteur entre redémarrages.
+
+La pause est une limite de cadence et de confort. Elle ne doit pas servir à
+simuler une activité humaine ou à contourner les limites d’un service tiers.
+
+======================================================================
+11. AUTOMATISATION, COMMANDES ET SÉCURITÉ
+======================================================================
+
+Prévoir un moteur de commandes internes :
+- START ;
+- PAUSE ;
+- RESUME ;
+- STOP ;
+- RESTART_SESSION ;
+- OPEN_SETTINGS ;
+- SELECT_BROWSER ;
+- CHECK_STATUS ;
+- EXPORT_LOGS ;
+- CLEAR_SESSION_DATA.
+
+Les commandes doivent être validées et journalisées.
+
+Prévoir :
+- bouton d’arrêt d’urgence visible ;
+- arrêt automatique en cas d’erreur critique ;
+- arrêt si la page ou le domaine n’est pas reconnu ;
+- arrêt si le profil cible est ambigu ;
+- arrêt si un contrôle de sécurité apparaît ;
+- arrêt si une connexion est nécessaire ;
+- arrêt si le résultat d’une action est incertain ;
+- aucune action cachée ;
+- aucune collecte de mot de passe ;
+- aucune transmission secrète de données ;
+- stockage local sécurisé des préférences ;
+- logs sans mots de passe ni tokens ;
+- permissions minimales.
+
+Ne pas utiliser ADB, root, injection, contournement de CAPTCHA ou mécanismes
+destinés à dissimuler l’automatisation. Les commandes système doivent rester
+dans les API Android autorisées.
+
+======================================================================
+12. APPLICATION ANDROID
+======================================================================
+
+Créer une application Android native en Kotlin.
+
+Écrans souhaités :
+
+A. ACCUEIL
+- logo ;
+- état du bot ;
+- bouton Démarrer ;
+- bouton Pause ;
+- bouton Arrêter ;
+- compteur de tâches ;
+- progression 0/50 ;
+- navigateur sélectionné ;
+- état de connexion ;
+- état de reconnaissance ;
+- dernière action confirmée.
+
+B. ACTIVITÉ
+- tâche actuelle ;
+- étape courante ;
+- texte reconnu ;
+- décision du moteur ;
+- niveau de confiance ;
+- dernière vérification ;
+- erreurs et avertissements.
+
+C. PARAMÈTRES
+- choix du navigateur ;
+- mode de performance ;
+- seuil de confiance OCR ;
+- fréquence d’analyse ;
+- plafond de tâches ;
+- durée de pause ;
+- mode de compteur ;
+- langue ;
+- options de journalisation ;
+- mode de fonctionnement autorisé.
+
+D. HISTORIQUE
+- date ;
+- tâche ;
+- résultat ;
+- durée ;
+- raison d’échec ;
+- confirmation obtenue ;
+- possibilité d’exporter.
+
+E. DIAGNOSTIC
+- état du service d’accessibilité ;
+- disponibilité OCR ;
+- dernière erreur de capture ;
+- navigateur détecté ;
+- version Android ;
+- mémoire disponible ;
+- température si accessible ;
+- temps moyen d’analyse.
+
+L’application doit fonctionner proprement sur un écran mobile.
+Prévoir TalkBack, contrastes suffisants, tailles de texte adaptables et boutons
+accessibles.
+
+======================================================================
+13. VERSION WEB
+======================================================================
+
+Créer une version web complémentaire pour :
+- consulter l’état ;
+- visualiser les statistiques ;
+- lire les logs ;
+- configurer les règles de reconnaissance ;
+- consulter l’historique ;
+- télécharger les versions ;
+- consulter la documentation ;
+- gérer les paramètres non sensibles.
+
+La version web ne doit pas prétendre contrôler le téléphone si aucune liaison
+sécurisée n’est réellement implémentée.
+
+Prévoir une architecture claire :
+- frontend ;
+- backend seulement si nécessaire ;
+- API documentée ;
+- authentification ;
+- communication chiffrée ;
+- aucune exposition publique des secrets.
+
+Si la synchronisation cloud n’est pas nécessaire, privilégier un mode local
+et ne pas créer un serveur obligatoire.
+
+======================================================================
+14. LOGO ET IDENTITÉ VISUELLE
+======================================================================
+
+Créer un logo original pour PR BOT.
+
+Le logo doit :
+- être simple ;
+- rester lisible en petite taille ;
+- convenir à une application Android ;
+- fonctionner sur fond clair et sombre ;
+- être exporté en PNG ;
+- être exporté en SVG si possible ;
+- être utilisé pour l’icône Android ;
+- être présent dans le repository GitHub.
+
+Fichiers attendus :
+- assets/logo/prbot-logo.png
+- assets/logo/prbot-logo.svg
+- assets/logo/prbot-icon-512.png
+- assets/logo/preview.png
+
+Générer également les icônes Android adaptées aux densités nécessaires.
+Ne pas utiliser de logo appartenant à une autre marque.
+
+======================================================================
+15. ARCHITECTURE ET QUALITÉ DU CODE
+======================================================================
+
+Séparer le projet en modules logiques :
+- app Android ;
+- moteur de reconnaissance ;
+- OCR ;
+- machine à états ;
+- navigation ;
+- gestionnaire de tâches ;
+- gestion des pauses ;
+- performance ;
+- stockage ;
+- logs ;
+- version web ;
+- tests.
+
+Appliquer :
+- architecture maintenable ;
+- classes courtes et responsabilités claires ;
+- coroutines pour les traitements asynchrones ;
+- gestion correcte du cycle de vie Android ;
+- annulation des tâches lorsque nécessaire ;
+- timeouts ;
+- gestion des erreurs ;
+- pas de boucle infinie ;
+- pas de clic répété sans vérification ;
+- pas de dépendances inutiles ;
+- pas de secrets dans Git.
+
+Créer un fichier README.md complet en français.
+
+Créer aussi :
+- docs/ARCHITECTURE.md
+- docs/INSTALLATION.md
+- docs/ANDROID_COMPATIBILITY.md
+- docs/RECOGNITION.md
+- docs/TASK_FLOW.md
+- docs/PRIVACY_AND_SECURITY.md
+- docs/TEST_PLAN.md
+- CHANGELOG.md
+- LICENSE
+
+Choisir une licence open source permissive (MIT sauf demande contraire).
+
+======================================================================
+16. TESTS OBLIGATOIRES
+======================================================================
+
+Créer des tests unitaires pour :
+- normalisation des textes ;
+- reconnaissance des variantes de boutons ;
+- distinction entre état actif et état déjà effectué ;
+- reconnaissance de pages ;
+- transitions de la machine à états ;
+- détection des doublons ;
+- compteur 0/50 ;
+- pause de 30 minutes ;
+- remise à zéro de session ;
+- reprise après interruption ;
+- timeouts ;
+- gestion des erreurs OCR.
+
+Créer des tests d’intégration lorsque possible :
+- ouverture d’une page de test ;
+- détection d’un bouton de taille différente ;
+- détection d’un bouton avec une couleur différente ;
+- texte avec accents ;
+- texte anglais ;
+- élément absent de l’arbre d’accessibilité mais visible à l’OCR ;
+- page lente ;
+- réseau indisponible ;
+- bouton qui ne réagit pas ;
+- clic accepté mais état inchangé ;
+- tâche déjà prise ;
+- tâche terminée ;
+- profil introuvable.
+
+Créer un site de démonstration local ou une page de test contrôlée par le projet.
+Utiliser ce site pour valider les clics et changements d’état sans agir sur
+des plateformes tierces.
+
+======================================================================
+17. GESTION DES ÉCHECS ET REPRISE AUTOMATIQUE
+======================================================================
+
+Le bot doit pouvoir récupérer les erreurs non critiques sans surveillance
+constante, mais ne doit jamais poursuivre aveuglément.
+
+Exemples :
+- chargement lent : attendre avec délai maximal ;
+- page blanche : recharger une seule fois si cela est sûr ;
+- navigateur fermé : proposer de le rouvrir ;
+- réseau perdu : mettre en pause et réessayer après délai ;
+- session expirée : arrêter et demander une reconnexion ;
+- tâche prise par quelqu’un d’autre : marquer indisponible et passer à la suite
+  uniquement si le site autorise ce comportement ;
+- tâche déjà faite : enregistrer comme doublon et ne pas répéter ;
+- profil introuvable : marquer l’erreur ;
+- OCR incertain : refaire une capture limitée puis demander validation ;
+- clic sans changement d’état : ne pas déclarer la tâche terminée ;
+- contrôle de sécurité ou CAPTCHA : arrêter et demander une intervention.
+
+Toutes les tentatives doivent être limitées et enregistrées.
+
+======================================================================
+18. GITHUB : DÉPÔT, FICHIERS ET PUBLICATION
+======================================================================
+
+Créer un repository GitHub complet.
+
+Structure indicative :
+
+PR-BOT/
+  README.md
+  LICENSE
+  CHANGELOG.md
+  .gitignore
+  settings.gradle.kts
+  build.gradle.kts
+  gradle.properties
+  gradlew
+  gradlew.bat
+  app/
+    build.gradle.kts
+    src/
+      main/
+        AndroidManifest.xml
+        java/
+        res/
+  web/
+    README.md
+    package.json
+    src/
+  assets/
+    logo/
+  config/
+    recognition_rules.json
+  docs/
+  tests/
+  .github/
+    workflows/
+      android-build.yml
+      web-build.yml
+      release.yml
+
+Adapter la structure si une meilleure architecture est justifiée.
+
+GitHub Actions doit :
+- compiler l’application Android ;
+- exécuter les tests ;
+- construire la version web ;
+- vérifier les erreurs de lint disponibles ;
+- produire l’APK ;
+- nommer chaque APK de façon unique ;
+- publier un nouvel objet GitHub Release pour chaque APK ;
+- ne jamais écraser les releases précédentes ;
+- joindre l’APK à la release ;
+- joindre les notes de version détaillées ;
+- indiquer le commit exact ;
+- indiquer les tests réellement passés ;
+- préciser les limites non encore testées sur appareil.
+
+SÉQUENCE DE PRÉVERSIONS :
+- b1 ;
+- b2 ;
+- b3 ;
+- b4 ;
+- b++ pour les itérations suivantes ;
+- Stable uniquement après validation réelle des critères de stabilité.
+
+Chaque release doit avoir :
+- tag unique ;
+- nom unique ;
+- APK téléchargeable ;
+- changelog ;
+- date ;
+- commit ;
+- résultat du build ;
+- résultat des tests ;
+- problèmes connus ;
+- instructions d’installation et de mise à jour.
+
+Ne jamais annoncer « stable » uniquement parce que Gradle a compilé.
+
+IMPORTANT SIGNATURE APK :
+Ne pas générer une nouvelle clé de signature à chaque build.
+Prévoir une clé de signature persistante stockée dans les GitHub Actions Secrets,
+ou une méthode de signature locale documentée. Ne jamais committer la clé.
+L’objectif est de permettre les mises à jour de l’application sans désinstallation
+lorsque le package et la signature restent identiques.
+
+Si aucune clé persistante n’est encore configurée :
+- compiler une APK de test ;
+- indiquer clairement qu’elle n’est pas destinée à une mise à jour directe ;
+- documenter les secrets à configurer ;
+- ne jamais prétendre que la mise à jour sans désinstallation est garantie.
+
+======================================================================
+19. RAPIDITÉ SANS SACRIFIER LA FIABILITÉ
+======================================================================
+
+Optimiser les performances de manière mesurée :
+- éviter les captures d’écran inutiles ;
+- éviter les OCR répétés sur une image inchangée ;
+- utiliser une résolution adaptée ;
+- analyser prioritairement les zones utiles ;
+- mettre en cache les résultats stables ;
+- limiter les opérations parallèles ;
+- utiliser des délais adaptatifs ;
+- interrompre les traitements obsolètes ;
+- mesurer le temps de chaque étape.
+
+Les pauses doivent respecter les limites configurées et les règles du service.
+Ne pas utiliser des délais aléatoires pour tromper une plateforme ou faire croire
+qu’une personne est derrière l’écran.
+
+La vitesse ne doit jamais être obtenue en supprimant la vérification du résultat.
+
+======================================================================
+20. CRITÈRES DE FINITION ET STABILITÉ
+======================================================================
+
+Le projet ne peut être déclaré terminé que lorsque :
+
+[ ] Le repository contient tout le code source.
+[ ] Le README explique l’installation et l’utilisation.
+[ ] Le logo est exporté et présent dans GitHub.
+[ ] L’APK Release compile.
+[ ] Les tests unitaires passent.
+[ ] La version web compile.
+[ ] Les règles OCR sont documentées.
+[ ] Les variantes de boutons sont testées.
+[ ] Les variations de taille et de couleur sont testées.
+[ ] Les transitions de tâches sont testées.
+[ ] Le compteur et les pauses sont testés.
+[ ] La reprise après interruption est testée.
+[ ] Le système ne confond pas clic envoyé et action confirmée.
+[ ] Les erreurs et états inconnus provoquent un arrêt sûr.
+[ ] Les releases sont uniques et conservent les anciennes versions.
+[ ] La signature de mise à jour est documentée et persistante.
+[ ] Les tests sur appareil réel sont distingués des tests CI.
+[ ] Les limites de compatibilité sont publiées.
+
+Créer un document docs/STABILITY_CHECKLIST.md et le mettre à jour à chaque
+préversion.
+
+Ne pas déclarer stable tant que les tests essentiels sur appareil Android
+réel ne sont pas réalisés.
+
+======================================================================
+21. MÉTHODE DE TRAVAIL ATTENDUE DE GOOGLE AI STUDIO
+======================================================================
+
+Procéder dans cet ordre :
+
+PHASE 1 — ANALYSE
+- examiner les screenshots ;
+- établir la carte des écrans ;
+- identifier les parcours ;
+- lister les incertitudes ;
+- proposer l’architecture.
+
+PHASE 2 — STRUCTURE
+- créer le repository ;
+- créer l’arborescence ;
+- configurer Android et Web ;
+- créer les ressources du logo.
+
+PHASE 3 — MOTEUR
+- implémenter l’OCR ;
+- implémenter l’accessibilité ;
+- implémenter la fusion des détections ;
+- implémenter la machine à états ;
+- implémenter les vérifications.
+
+PHASE 4 — APPLICATION
+- créer les écrans Android ;
+- ajouter les paramètres ;
+- ajouter les logs ;
+- ajouter l’historique ;
+- ajouter les commandes.
+
+PHASE 5 — VERSION WEB
+- créer le tableau de bord ;
+- créer la consultation des logs ;
+- créer la documentation web ;
+- sécuriser les échanges.
+
+PHASE 6 — TESTS
+- créer les tests unitaires ;
+- créer le site de démonstration ;
+- tester les variations visuelles ;
+- tester les interruptions ;
+- corriger les défauts.
+
+PHASE 7 — GITHUB ACTIONS
+- configurer les builds ;
+- configurer les releases uniques ;
+- configurer les notes de version ;
+- configurer la signature persistante ;
+- publier b1.
+
+PHASE 8 — ITÉRATIONS
+- analyser les erreurs ;
+- corriger ;
+- publier b2 ;
+- puis b3 ;
+- puis b4 ;
+- puis b++ autant que nécessaire ;
+- ne passer à Stable qu’après validation.
+
+À la fin de chaque phase, fournir :
+- fichiers créés ou modifiés ;
+- fonctionnalités terminées ;
+- tests exécutés ;
+- résultats réels ;
+- problèmes restants ;
+- prochaine étape précise.
+
+Ne pas t’arrêter après avoir proposé une architecture ou généré quelques fichiers.
+Continue à construire le projet. Si une action GitHub nécessite mon autorisation,
+demande uniquement cette autorisation et poursuis le reste du travail.
+
+======================================================================
+22. LIVRABLE FINAL
+======================================================================
+
+Je veux obtenir :
+
+1. Un repository GitHub complet.
+2. Le code source Android.
+3. Le code source de la version web.
+4. Le logo en fichiers téléchargeables.
+5. Les règles OCR configurables.
+6. La machine à états et les parcours documentés.
+7. Les tests.
+8. Les workflows GitHub Actions.
+9. Les APK téléchargeables dans les GitHub Releases.
+10. Un changelog détaillé pour chaque préversion.
+11. Une documentation d’installation claire.
+12. Une checklist de stabilité honnête.
+
+Avant de terminer, donne-moi :
+- l’URL du repository ;
+- l’URL de la dernière release ;
+- le nom exact de l’APK ;
+- les appareils et versions Android réellement testés ;
+- les tests réussis et échoués ;
+- les fonctions encore expérimentales ;
+- les étapes manuelles restantes.
+
+Commence maintenant par analyser les screenshots que je vais importer.
+Ne prétends pas les avoir vus avant leur importation.
+
+NB: La taille de l'application soit le plus minimum possible
+Le workflow github ajoute des descriptions d'amélioration et build l'application en pre release ajoutant b1,b2,b3,b4, b++ jusqu'à la stabilité.
