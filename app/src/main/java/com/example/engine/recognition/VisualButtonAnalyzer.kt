@@ -41,7 +41,7 @@ class VisualButtonAnalyzer {
             // Red danger / security alert
             r >= 180 && g <= 80 && b <= 80 -> VisualColorTone.RED_DANGER
             // Dark muted button (#22252C, #262626)
-            abs(r - g) < 18 && abs(g - b) < 18 && r in 25..75 -> VisualColorTone.DARK_MUTED_OR_DONE
+            abs(r - g) < 18 && abs(g - b) < 18 && r in 18..90 -> VisualColorTone.DARK_MUTED_OR_DONE
             else -> VisualColorTone.NEUTRAL
         }
     }
@@ -94,6 +94,13 @@ class VisualButtonAnalyzer {
 
             val tone = sampleRegionDominantTone(bitmap, node.bounds)
             val insideExcluded = isExcludedPosition(node.bounds, node.ancestorTexts, excludedContainers, excludedYThreshold)
+            val normLabel = TextNormalizer.normalize(label)
+            val visuallyDisabled = tone == VisualColorTone.DARK_MUTED_OR_DONE && (
+                normLabel.startsWith("commencer") ||
+                    normLabel.startsWith("start") ||
+                    normLabel.startsWith("verification") ||
+                    normLabel.startsWith("verifying")
+                )
 
             candidates.add(
                 VisualButtonCandidate(
@@ -101,10 +108,7 @@ class VisualButtonAnalyzer {
                     bounds = node.bounds,
                     shape = classifyShape(node.bounds, screenWidth),
                     colorTone = tone,
-                    isEnabled = node.isEnabled && tone != VisualColorTone.DARK_MUTED_OR_DONE.takeIf {
-                        TextNormalizer.normalize(label).startsWith("commencer dans") ||
-                            TextNormalizer.normalize(label).startsWith("verification")
-                    },
+                    isEnabled = node.isEnabled && !visuallyDisabled,
                     isClickable = node.isClickable,
                     isInsideExcludedContainer = insideExcluded,
                     source = DetectionSource.ACCESSIBILITY

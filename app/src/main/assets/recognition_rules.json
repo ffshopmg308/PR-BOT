@@ -233,6 +233,52 @@
       "nextState": "STOPPED",
       "allowedAction": "SAFE_STOP_AND_NOTIFY_USER",
       "verificationMethod": "SECURITY_KEYWORD_MATCH"
+    },
+    {
+      "stateName": "TASK_COMPLETED_CONFIRMATION",
+      "description": "Confirmation explicite de tâche terminée affichée après vérification",
+      "textExpressions": [
+        "tache confirmee",
+        "task confirmed",
+        "tache terminee",
+        "task completed"
+      ],
+      "excludedTextExpressions": [
+        "annuler",
+        "cancel"
+      ],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#22C55E", "#4ADE80", "#10B981"],
+      "possibleShapes": ["badge", "banner"],
+      "minConfidence": 0.76,
+      "expectedNeighbors": ["Commencer", "$0."],
+      "previousState": "ACTION_VERIFYING",
+      "nextState": "TASK_COMPLETED",
+      "allowedAction": "INCREMENT_CONFIRMED_COUNTER",
+      "verificationMethod": "POST_VERIFY_STATE_TRANSITION"
+    },
+    {
+      "stateName": "TASK_CANCEL_CONFIRM_DIALOG",
+      "description": "Modale de confirmation d'annulation — ne jamais cliquer sur Oui, annuler automatiquement",
+      "textExpressions": [
+        "annuler cette tache",
+        "garder la tache",
+        "cancel this task",
+        "keep task"
+      ],
+      "excludedTextExpressions": [
+        "oui, annuler",
+        "yes, cancel"
+      ],
+      "languages": ["fr", "en"],
+      "indicativeColors": ["#EF4444", "#262626"],
+      "possibleShapes": ["modal", "rounded_rect"],
+      "minConfidence": 0.75,
+      "expectedNeighbors": ["Garder la tâche", "Oui, annuler"],
+      "previousState": "TASK_IN_PROGRESS",
+      "nextState": "ACTION_REQUIRES_CONFIRMATION",
+      "allowedAction": "PROTECT_FROM_ACCIDENTAL_CANCEL",
+      "verificationMethod": "CANCEL_GUARD_CHECK"
     }
   ]
 }

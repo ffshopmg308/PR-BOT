@@ -143,4 +143,73 @@ class TextRecognitionAndRulesTest {
         val match = engine.analyze(snapshot, BotState.TASK_DETAILS, OperatingMode.AUTHORIZED_AUTO)
         assertEquals(BotState.PAGE_LOADING, match.detectedState)
     }
+
+    @Test
+    fun `dark muted Commencer button is treated as loading wait never clicked`() {
+        val snapshot = ScreenSnapshot(
+            packageName = "com.brave.browser",
+            domainOrUrl = "http://127.0.0.1:8765/tasks",
+            accessibilityElements = listOf(
+                AccessibilityElementSnapshot("1", "Ouvrez le profil et suivez-le", "", "TextView", "", false, true, true, BoundingRect(40, 900, 700, 980)),
+                AccessibilityElementSnapshot("2", "Confirmez votre abonnement", "", "TextView", "", false, true, true, BoundingRect(40, 1100, 700, 1180))
+            ),
+            ocrResult = OcrResult("Abonnement sur Instagram @ciwas19 Commencer · $0.002", emptyList(), 0.93f, 22L),
+            visualCandidates = listOf(
+                VisualButtonCandidate("Commencer · $0.002", BoundingRect(40, 1980, 1040, 2120), ButtonShape.WIDE_PILL, VisualColorTone.DARK_MUTED_OR_DONE, isEnabled = true, isClickable = true, source = DetectionSource.VISUAL_FUSED)
+            )
+        )
+        val match = engine.analyze(snapshot, BotState.TASK_DETAILS, OperatingMode.AUTHORIZED_AUTO)
+        assertEquals(BotState.PAGE_LOADING, match.detectedState)
+    }
+
+    @Test
+    fun `verification spinner overrides En cours badge to ACTION_VERIFYING`() {
+        val snapshot = ScreenSnapshot(
+            packageName = "com.brave.browser",
+            domainOrUrl = "http://127.0.0.1:8765/tasks",
+            accessibilityElements = listOf(
+                AccessibilityElementSnapshot("1", "En cours", "", "TextView", "", false, true, true, BoundingRect(160, 420, 320, 470)),
+                AccessibilityElementSnapshot("2", "Vérification...", "", "Button", "", false, false, true, BoundingRect(40, 1980, 1040, 2120))
+            ),
+            ocrResult = OcrResult("En cours @camerndlaz www.instagram.com Confirmez votre abonnement Vérification...", emptyList(), 0.94f, 24L),
+            visualCandidates = listOf(
+                VisualButtonCandidate("En cours", BoundingRect(160, 420, 320, 470), ButtonShape.BADGE, VisualColorTone.AMBER_WARNING, isEnabled = true, isClickable = false, source = DetectionSource.ACCESSIBILITY),
+                VisualButtonCandidate("Vérification...", BoundingRect(40, 1980, 1040, 2120), ButtonShape.WIDE_PILL, VisualColorTone.DARK_MUTED_OR_DONE, isEnabled = false, isClickable = false, source = DetectionSource.VISUAL_FUSED)
+            )
+        )
+        val match = engine.analyze(snapshot, BotState.TASK_IN_PROGRESS, OperatingMode.AUTHORIZED_AUTO)
+        assertEquals(BotState.ACTION_VERIFYING, match.detectedState)
+    }
+
+    @Test
+    fun `cancel confirmation modal never selects Oui annuler and requires confirmation`() {
+        val snapshot = ScreenSnapshot(
+            packageName = "com.brave.browser",
+            domainOrUrl = "http://127.0.0.1:8765/tasks",
+            accessibilityElements = listOf(
+                AccessibilityElementSnapshot("1", "Annuler cette tâche ?", "", "TextView", "", false, true, true, BoundingRect(80, 700, 900, 780)),
+                AccessibilityElementSnapshot("2", "Garder la tâche", "", "Button", "", true, true, true, BoundingRect(80, 1100, 480, 1200)),
+                AccessibilityElementSnapshot("3", "Oui, annuler", "", "Button", "", true, true, true, BoundingRect(520, 1100, 960, 1200))
+            ),
+            ocrResult = OcrResult("Annuler cette tâche ? Garder la tâche Oui, annuler", emptyList(), 0.95f, 20L)
+        )
+        val match = engine.analyze(snapshot, BotState.TASK_IN_PROGRESS, OperatingMode.AUTHORIZED_AUTO)
+        assertEquals(BotState.ACTION_REQUIRES_CONFIRMATION, match.detectedState)
+        assertTrue(match.requiresHumanConfirmation)
+        assertFalse(match.targetCandidate?.label?.contains("Oui", ignoreCase = true) == true)
+    }
+
+    @Test
+    fun `explicit task confirmed banner maps to ACTION_CONFIRMED`() {
+        val snapshot = ScreenSnapshot(
+            packageName = "com.android.chrome",
+            domainOrUrl = "http://127.0.0.1:8765/tasks",
+            accessibilityElements = listOf(
+                AccessibilityElementSnapshot("1", "Tâche confirmée !", "", "TextView", "", false, true, true, BoundingRect(40, 700, 600, 780))
+            ),
+            ocrResult = OcrResult("Tâche confirmée ! $0.312 Commencer · $0.002", emptyList(), 0.95f, 19L)
+        )
+        val match = engine.analyze(snapshot, BotState.ACTION_VERIFYING, OperatingMode.AUTHORIZED_AUTO)
+        assertEquals(BotState.ACTION_CONFIRMED, match.detectedState)
+    }
 }

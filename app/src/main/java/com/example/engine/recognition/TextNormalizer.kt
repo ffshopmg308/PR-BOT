@@ -44,9 +44,16 @@ object TextNormalizer {
 
         if (normalizedText == normExpr) return true
 
-        // Multi-word phrase check
-        if (normExpr.contains(' ')) {
-            return normalizedText.contains(normExpr)
+        // Multi-word phrase or ellipsis-suffixed expression (e.g. "verification...")
+        if (normExpr.contains(' ') || normExpr.endsWith("...")) {
+            if (normalizedText.contains(normExpr)) return true
+            val baseExpr = normExpr.removeSuffix("...").trim()
+            if (baseExpr.length >= 6 && normExpr.endsWith("...") &&
+                Regex("\\b${Regex.escape(baseExpr)}\\.{2,}").containsMatchIn(normalizedText)
+            ) {
+                return true
+            }
+            if (normExpr.contains(' ')) return false
         }
 
         // Single-word strict lexical boundary check

@@ -219,6 +219,36 @@ object RuleRepository {
                 nextState = "TASK_DETAILS",
                 allowedAction = "SELECT_AVAILABLE_TASK",
                 verificationMethod = "DOMAIN_AND_MULTI_TEXT_MATCH"
+            ),
+            RecognitionRule(
+                stateName = "TASK_COMPLETED_CONFIRMATION",
+                description = "Confirmation explicite de tâche terminée affichée après vérification",
+                textExpressions = listOf("tache confirmee", "task confirmed", "tache terminee", "task completed"),
+                excludedTextExpressions = listOf("annuler", "cancel"),
+                languages = listOf("fr", "en"),
+                indicativeColors = listOf("#22C55E", "#4ADE80", "#10B981"),
+                possibleShapes = listOf("badge", "banner"),
+                minConfidence = 0.76f,
+                expectedNeighbors = listOf("Commencer", "$0."),
+                previousState = "ACTION_VERIFYING",
+                nextState = "TASK_COMPLETED",
+                allowedAction = "INCREMENT_CONFIRMED_COUNTER",
+                verificationMethod = "POST_VERIFY_STATE_TRANSITION"
+            ),
+            RecognitionRule(
+                stateName = "TASK_CANCEL_CONFIRM_DIALOG",
+                description = "Modale de confirmation d'annulation — ne jamais cliquer sur Oui, annuler automatiquement",
+                textExpressions = listOf("annuler cette tache", "garder la tache", "cancel this task", "keep task"),
+                excludedTextExpressions = listOf("oui, annuler", "yes, cancel"),
+                languages = listOf("fr", "en"),
+                indicativeColors = listOf("#EF4444", "#262626"),
+                possibleShapes = listOf("modal", "rounded_rect"),
+                minConfidence = 0.75f,
+                expectedNeighbors = listOf("Garder la tâche", "Oui, annuler"),
+                previousState = "TASK_IN_PROGRESS",
+                nextState = "ACTION_REQUIRES_CONFIRMATION",
+                allowedAction = "PROTECT_FROM_ACCIDENTAL_CANCEL",
+                verificationMethod = "CANCEL_GUARD_CHECK"
             )
         )
     )

@@ -13,6 +13,7 @@ on:
         required: false
         default: false
   push:
+    branches: [ main, master ]
     tags:
       - 'v*-b*'
       - 'v*.*.*'
@@ -22,6 +23,7 @@ permissions:
 
 jobs:
   build-and-release:
+    if: "!contains(github.event.head_commit.message, '[skip release]')"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout full history
@@ -38,11 +40,26 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Prepare CI build prerequisites (.env, gradlew, debug.keystore)
+        run: |
+          chmod +x gradlew
+          [ -f .env ] || cp .env.example .env
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v -keystore debug.keystore -alias androiddebugkey \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
       - name: Determine unique pre-release tag (b1, b2, b3, b++)
         id: version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          git fetch --tags --force || true
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
           else
@@ -61,8 +78,8 @@ jobs:
 
       - name: Run Android & Web tests before building release
         run: |
-          ./gradlew :app:testDebugUnitTest
-          ./gradlew :app:lintDebug
+          ./gradlew :app:testDebugUnitTest --stacktrace
+          ./gradlew :app:lintDebug --stacktrace
           cd web && npm run lint && npm test && npm run build
 
       - name: Configure persistent signing key if secrets exist
@@ -83,11 +100,11 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ "${{ steps.signing.outputs.persistent }}" = "true" ]; then
-            ./gradlew :app:assembleRelease
+            ./gradlew :app:assembleRelease --stacktrace
             SRC_APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
             SIGN_NOTE="Signée avec la clé persistante configurée (mise à jour directe sans désinstallation supportée si package identique)."
           else
-            ./gradlew :app:assembleDebug
+            ./gradlew :app:assembleDebug --stacktrace
             SRC_APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
             SIGN_NOTE="APK DE TEST (clé debug CI) : non destinée à une mise à jour directe sans désinstallation. Configurez ANDROID_KEYSTORE_BASE64 dans les secrets GitHub."
           fi

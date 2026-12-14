@@ -83,19 +83,32 @@ class PrBotAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return false
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
+        var bestNode: AccessibilityNodeInfo? = null
+        var bestArea = Long.MAX_VALUE
+        val targetCenterX = targetBounds.centerX
+        val targetCenterY = targetBounds.centerY
+
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
             val rect = Rect()
             node.getBoundsInScreen(rect)
             val nodeBounds = BoundingRect(rect.left, rect.top, rect.right, rect.bottom)
-            if (node.isClickable && node.isEnabled && nodeBounds.intersects(targetBounds)) {
-                return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            val area = nodeBounds.width.toLong() * nodeBounds.height.toLong()
+            val containsCenter = targetCenterX in rect.left..rect.right && targetCenterY in rect.top..rect.bottom
+
+            if (node.isClickable && node.isEnabled && node.isVisibleToUser &&
+                nodeBounds.intersects(targetBounds) &&
+                (containsCenter || bestNode == null) &&
+                area in 1 until bestArea
+            ) {
+                bestNode = node
+                bestArea = area
             }
             for (i in 0 until node.childCount) {
                 node.getChild(i)?.let { queue.add(it) }
             }
         }
-        return false
+        return bestNode?.performAction(AccessibilityNodeInfo.ACTION_CLICK) ?: false
     }
 
     private fun extractNodesAndUrl(
@@ -114,7 +127,9 @@ class PrBotAccessibilityService : AccessibilityService() {
             resId.contains("url_field", ignoreCase = true) ||
             resId.contains("mozac_browser_toolbar_url_view", ignoreCase = true) ||
             text.contains("pr.social", ignoreCase = true) ||
-            text.contains("127.0.0.1")
+            text.contains("instagram.com", ignoreCase = true) ||
+            text.contains("127.0.0.1") ||
+            text.contains("localhost", ignoreCase = true)
         ) {
             if (text.isNotBlank()) foundUrl = text
         }

@@ -33,6 +33,7 @@ import com.example.engine.performance.DeviceTelemetryMonitor
 import com.example.engine.recognition.HybridRecognitionEngine
 import com.example.engine.recognition.ProfileVerificationEngine
 import com.example.engine.recognition.RuleRepository
+import com.example.engine.recognition.SnapshotStabilityGuard
 import com.example.engine.statemachine.BotStateMachine
 import com.example.engine.statemachine.StateMachineSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -73,6 +74,7 @@ class BotCoordinator private constructor(private val appContext: Context) {
     private val rulesConfig = RuleRepository.loadFromAssets(appContext)
     private val recognitionEngine = HybridRecognitionEngine(rulesConfig)
     private val profileVerificationEngine = ProfileVerificationEngine()
+    private val stabilityGuard = SnapshotStabilityGuard()
     private val stateMachine = BotStateMachine()
 
     private val _settings = MutableStateFlow(BotSettings())
@@ -107,6 +109,8 @@ class BotCoordinator private constructor(private val appContext: Context) {
 
     @Volatile
     private var lastOcrTimestampMs: Long = 0L
+    @Volatile
+    private var lastRecordedUnavailableKey: String? = null
     private var tickerJob: Job? = null
 
     init {
@@ -147,8 +151,16 @@ class BotCoordinator private constructor(private val appContext: Context) {
         tickerJob = scope.launch {
             while (isActive) {
                 delay(1000L)
+                val previous = stateMachine.current()
                 val updated = stateMachine.checkTimeout()
                 _machineState.value = updated
+                if (previous.state != BotState.RECOVERY && updated.state == BotState.RECOVERY) {
+                    stabilityGuard.resetAll()
+                    repository.addLog("WARN", "RECOVERY", updated.lastReason)
+                    if (previous.state == BotState.BROWSER_OPENING) {
+                        openTargetInBrowser(_settings.value.targetSiteUrl)
+                    }
+                }
             }
         }
     }
@@ -204,6 +216,7 @@ class BotCoordinator private constructor(private val appContext: Context) {
                 }
 
                 BotCommand.PAUSE -> {
+                    stabilityGuard.resetAll()
                     settingsRepository.updateSessionRuntime(next.progress.confirmedTasks, false)
                     PrBotForegroundService.startOrUpdate(
                         appContext,
@@ -213,11 +226,14 @@ class BotCoordinator private constructor(private val appContext: Context) {
                 }
 
                 BotCommand.RESUME -> {
+                    stabilityGuard.resetAll()
                     settingsRepository.updateSessionRuntime(next.progress.confirmedTasks, true)
                 }
 
                 BotCommand.STOP, BotCommand.RESTART_SESSION, BotCommand.CLEAR_SESSION_DATA -> {
                     _pendingHumanConfirmation.value = null
+                    stabilityGuard.resetAll()
+                    lastRecordedUnavailableKey = null
                     settingsRepository.updateSessionRuntime(next.progress.confirmedTasks, false)
                     PrBotForegroundService.stop(appContext)
                 }
@@ -361,6 +377,44 @@ class BotCoordinator private constructor(private val appContext: Context) {
             return
         }
 
+        // Handle confirmed completion after verification without ever double-counting
+        if (match.detectedState == BotState.ACTION_CONFIRMED &&
+            current.state in setOf(BotState.ACTION_VERIFYING, BotState.TASK_IN_PROGRESS, BotState.ACTION_EXECUTED)
+        ) {
+            val confirmed = stateMachine.confirmTaskCompleted("Confirmation visuelle (${match.matchedText})")
+            _machineState.value = confirmed
+            stabilityGuard.resetAll()
+            settingsRepository.updateSessionRuntime(confirmed.progress.confirmedTasks, confirmed.progress.sessionActive)
+            repository.recordTaskResult(
+                taskTitle = current.currentTask?.taskType ?: "Abonnement",
+                targetHandle = expectedHandle.ifBlank { "@cible" },
+                resultStatus = "CONFIRMED",
+                durationMs = (System.currentTimeMillis() - current.stateEnteredAtMs).coerceAtLeast(0L),
+                confirmationProof = match.decisionReason,
+                domain = snapshot.domainOrUrl
+            )
+            repository.addLog("INFO", "TASK", "Tâche confirmée (${confirmed.progress.confirmedTasks}/${confirmed.progress.taskCap})")
+            return
+        }
+
+        // Record unavailable task once without incrementing session counter
+        if (match.detectedState == BotState.TASK_UNAVAILABLE) {
+            val unavailKey = "${expectedHandle}_${match.matchedText}"
+            if (lastRecordedUnavailableKey != unavailKey) {
+                lastRecordedUnavailableKey = unavailKey
+                repository.recordTaskResult(
+                    taskTitle = current.currentTask?.taskType ?: "Tâche indisponible",
+                    targetHandle = expectedHandle.ifBlank { "inconnu" },
+                    resultStatus = "UNAVAILABLE",
+                    durationMs = (System.currentTimeMillis() - current.stateEnteredAtMs).coerceAtLeast(0L),
+                    failureReason = "Toutes les places sont prises",
+                    domain = snapshot.domainOrUrl
+                )
+            }
+        } else if (match.detectedState == BotState.TASK_LIST || match.detectedState == BotState.TASK_AVAILABLE) {
+            lastRecordedUnavailableKey = null
+        }
+
         val next = stateMachine.onRecognitionState(
             detectedState = match.detectedState,
             reason = match.decisionReason,
@@ -368,16 +422,31 @@ class BotCoordinator private constructor(private val appContext: Context) {
         )
         _machineState.value = next
 
-        if (match.requiresHumanConfirmation && match.targetCandidate != null) {
-            _pendingHumanConfirmation.value = match
-        } else if (!match.requiresHumanConfirmation &&
+        val autoActionEligible = !match.requiresHumanConfirmation &&
             _settings.value.operatingMode == com.example.domain.model.OperatingMode.AUTHORIZED_AUTO &&
             match.targetCandidate != null &&
-            match.detectedState == BotState.TASK_AVAILABLE
-        ) {
-            val clicked = PrBotAccessibilityService.instance?.performClickAtBounds(match.targetCandidate.bounds) ?: false
+            match.detectedState in setOf(BotState.TASK_AVAILABLE, BotState.TASK_UNAVAILABLE, BotState.TASK_IN_PROGRESS) &&
+            match.ruleName != "TASK_CANCEL_CONFIRM_DIALOG"
+
+        if (match.requiresHumanConfirmation && match.targetCandidate != null) {
+            stabilityGuard.resetAll()
+            _pendingHumanConfirmation.value = match
+        } else if (autoActionEligible) {
+            val verdict = stabilityGuard.evaluate(match)
+            if (!verdict.isStable) {
+                _activityInsight.value = _activityInsight.value.copy(decisionSummary = verdict.reasonFr)
+                return
+            }
+            val candidate = match.targetCandidate
+            val clicked = PrBotAccessibilityService.instance?.performClickAtBounds(candidate.bounds) ?: false
             if (clicked) {
-                _machineState.value = stateMachine.markActionSent(match.targetCandidate.label)
+                stabilityGuard.recordClick(match)
+                _machineState.value = if (match.detectedState == BotState.TASK_IN_PROGRESS) {
+                    stateMachine.beginVerification()
+                } else {
+                    stateMachine.markActionSent(candidate.label)
+                }
+                repository.addLog("INFO", "ACTION", "Action stabilisée exécutée sur \"${candidate.label}\"")
             }
         }
     }

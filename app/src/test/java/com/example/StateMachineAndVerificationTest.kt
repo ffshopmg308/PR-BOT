@@ -15,6 +15,7 @@ import com.example.domain.model.TaskItem
 import com.example.domain.model.VisualButtonCandidate
 import com.example.domain.model.VisualColorTone
 import com.example.engine.recognition.ProfileVerificationEngine
+import com.example.engine.recognition.SnapshotStabilityGuard
 import com.example.engine.statemachine.BotStateMachine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -163,5 +164,52 @@ class StateMachineAndVerificationTest {
         assertFalse(clean.contains("abc123456"))
         assertFalse(clean.contains("secret99"))
         assertTrue(clean.contains("@camerndlaz"))
+    }
+
+    @Test
+    fun `stability guard requires two consecutive coherent frames and blocks double clicks`() {
+        var nowMs = 10_000L
+        val guard = SnapshotStabilityGuard(clockMs = { nowMs })
+        val match = RecognitionMatch(
+            ruleName = "TASK_AVAILABLE_CTA",
+            detectedState = BotState.TASK_AVAILABLE,
+            matchedText = "Commencer · $0.002",
+            targetCandidate = VisualButtonCandidate("Commencer · $0.002", BoundingRect(40, 1980, 1040, 2120), ButtonShape.WIDE_PILL, VisualColorTone.ORANGE_PRIMARY, true, true, source = DetectionSource.VISUAL_FUSED),
+            profileFollowState = ProfileFollowState.UNKNOWN,
+            detectedHandle = "@camerndlaz",
+            confidence = 0.92f,
+            evidence = emptyList(),
+            decisionReason = "OK",
+            requiresHumanConfirmation = false
+        )
+
+        val first = guard.evaluate(match)
+        assertFalse(first.isStable)
+        assertEquals(1, first.consecutiveMatches)
+
+        nowMs += 900L
+        val second = guard.evaluate(match)
+        assertTrue(second.isStable)
+        assertEquals(2, second.consecutiveMatches)
+
+        guard.recordClick(match)
+        nowMs += 500L
+        val afterClick = guard.evaluate(match)
+        assertFalse(afterClick.isStable)
+        assertTrue(afterClick.inClickCooldown)
+    }
+
+    @Test
+    fun `stopped state machine ignores stale background recognition until user starts again`() {
+        val sm = BotStateMachine { 1_000L }
+        sm.executeCommand(BotCommand.START)
+        sm.executeCommand(BotCommand.STOP)
+        assertEquals(BotState.STOPPED, sm.current().state)
+
+        val ignored = sm.onRecognitionState(BotState.TASK_AVAILABLE, "Écran navigateur résiduel", false)
+        assertEquals(BotState.STOPPED, ignored.state)
+
+        val restarted = sm.executeCommand(BotCommand.START)
+        assertEquals(BotState.BROWSER_OPENING, restarted.state)
     }
 }

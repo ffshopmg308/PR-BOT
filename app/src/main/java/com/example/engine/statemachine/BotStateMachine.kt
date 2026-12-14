@@ -275,6 +275,18 @@ class BotStateMachine(
             return current()
         }
 
+        // Once stopped or halted on a security/login error, ignore background screen updates until user restarts
+        if (!snapshot.progress.sessionActive && snapshot.state in setOf(
+                BotState.STOPPED,
+                BotState.CAPTCHA_OR_SECURITY_CHECK,
+                BotState.LOGIN_REQUIRED,
+                BotState.SESSION_EXPIRED,
+                BotState.NAVIGATION_ERROR
+            )
+        ) {
+            return current()
+        }
+
         if (detectedState == BotState.PAUSED) {
             val mins = pauseDurationOverrideMinutes ?: snapshot.progress.pauseDurationMinutes
             snapshot = snapshot.copy(
@@ -311,9 +323,23 @@ class BotStateMachine(
             detectedState
         }
 
+        val nextRetries = if (targetState in setOf(
+                BotState.TASK_LIST,
+                BotState.TASK_AVAILABLE,
+                BotState.TASK_IN_PROGRESS,
+                BotState.TASK_COMPLETED,
+                BotState.ACTION_CONFIRMED
+            )
+        ) {
+            0
+        } else {
+            snapshot.retryCount
+        }
+
         snapshot = snapshot.copy(
             state = targetState,
             stateEnteredAtMs = now,
+            retryCount = nextRetries,
             lastReason = reason
         )
         return current()

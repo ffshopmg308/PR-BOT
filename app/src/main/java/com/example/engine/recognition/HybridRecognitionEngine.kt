@@ -143,9 +143,22 @@ class HybridRecognitionEngine(
         // Filter out candidates in excluded containers (e.g., "Comptes à découvrir")
         val eligibleCandidates = candidates.filter { !it.isInsideExcludedContainer }
 
-        // Check excluded phrases on whole screen only for page-level rules
-        val isPageRule = rule.stateName in setOf("TASK_LIST_PAGE", "HOURLY_RATE_LIMIT_PAUSE")
+        // Check excluded phrases on whole screen for page-level & guard-sensitive rules
+        val isPageRule = rule.stateName in setOf(
+            "TASK_LIST_PAGE",
+            "HOURLY_RATE_LIMIT_PAUSE",
+            "TASK_IN_PROGRESS_VERIFY",
+            "TASK_AVAILABLE_CTA",
+            "TASK_COMPLETED_CONFIRMATION"
+        )
         if (isPageRule && TextNormalizer.matchesAnyExcluded(fullNormalized, rule.excludedTextExpressions)) {
+            return null
+        }
+
+        // Never classify as TASK_IN_PROGRESS or TASK_AVAILABLE while a cancel confirmation modal is visible
+        if (rule.stateName in setOf("TASK_IN_PROGRESS_VERIFY", "TASK_AVAILABLE_CTA") &&
+            (fullNormalized.contains("annuler cette tache") || fullNormalized.contains("cancel this task"))
+        ) {
             return null
         }
 
@@ -217,7 +230,7 @@ class HybridRecognitionEngine(
         }
 
         val finalScore = score.coerceIn(0f, 0.99f)
-        val (mappedState, followState) = mapRuleToState(rule.stateName, matchedCandidate)
+        val (mappedState, followState) = mapRuleToState(rule.stateName, matchedLine, matchedCandidate)
 
         // Special guard: if CTA "Commencer · $0.002" is visually dark/disabled, treat as loading wait
         if (rule.stateName == "TASK_AVAILABLE_CTA" && matchedCandidate != null &&
@@ -273,6 +286,7 @@ class HybridRecognitionEngine(
 
     private fun mapRuleToState(
         ruleName: String,
+        matchedLine: String,
         candidate: VisualButtonCandidate?
     ): Pair<BotState, ProfileFollowState> = when (ruleName) {
         "PROFILE_NOT_SUBSCRIBED" -> BotState.ACTION_REQUIRES_CONFIRMATION to ProfileFollowState.NOT_SUBSCRIBED
@@ -283,7 +297,7 @@ class HybridRecognitionEngine(
             else BotState.TASK_AVAILABLE to ProfileFollowState.UNKNOWN
         }
         "TASK_COUNTDOWN_WAIT" -> {
-            val norm = TextNormalizer.normalize(candidate?.label.orEmpty())
+            val norm = TextNormalizer.normalize(candidate?.label ?: matchedLine)
             if (norm.contains("verification") || norm.contains("verifying")) {
                 BotState.ACTION_VERIFYING to ProfileFollowState.UNKNOWN
             } else {
@@ -292,6 +306,8 @@ class HybridRecognitionEngine(
         }
         "TASK_UNAVAILABLE_TAKEN" -> BotState.TASK_UNAVAILABLE to ProfileFollowState.UNKNOWN
         "TASK_IN_PROGRESS_VERIFY" -> BotState.TASK_IN_PROGRESS to ProfileFollowState.UNKNOWN
+        "TASK_COMPLETED_CONFIRMATION" -> BotState.ACTION_CONFIRMED to ProfileFollowState.UNKNOWN
+        "TASK_CANCEL_CONFIRM_DIALOG" -> BotState.ACTION_REQUIRES_CONFIRMATION to ProfileFollowState.UNKNOWN
         "HOURLY_RATE_LIMIT_PAUSE" -> BotState.PAUSED to ProfileFollowState.UNKNOWN
         else -> BotState.ACTION_REQUIRES_CONFIRMATION to ProfileFollowState.UNKNOWN
     }
