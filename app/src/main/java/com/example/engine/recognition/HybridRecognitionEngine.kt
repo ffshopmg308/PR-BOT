@@ -54,8 +54,7 @@ class HybridRecognitionEngine(
         }.distinct()
 
         val fullNormalized = TextNormalizer.normalize(combinedLines.joinToString(" \n "))
-        val handles = TextNormalizer.extractHandles(combinedLines.joinToString(" "))
-        val primaryHandle = handles.firstOrNull()
+        val primaryHandle = extractTargetHandle(combinedLines, snapshot.domainOrUrl)
 
         // Priority 1: Security checks, CAPTCHA, login/session expiry always trigger safe stop
         rulesConfig.rules.firstOrNull { it.stateName == "SECURITY_CHECK_OR_CAPTCHA" }?.let { secRule ->
@@ -310,6 +309,49 @@ class HybridRecognitionEngine(
         "TASK_CANCEL_CONFIRM_DIALOG" -> BotState.ACTION_REQUIRES_CONFIRMATION to ProfileFollowState.UNKNOWN
         "HOURLY_RATE_LIMIT_PAUSE" -> BotState.PAUSED to ProfileFollowState.UNKNOWN
         else -> BotState.ACTION_REQUIRES_CONFIRMATION to ProfileFollowState.UNKNOWN
+    }
+
+    fun extractTargetHandle(combinedLines: List<String>, domainOrUrl: String): String? {
+        val ownHandles = mutableSetOf<String>()
+        for (i in combinedLines.indices) {
+            val line = combinedLines[i]
+            val norm = TextNormalizer.normalize(line)
+            val lineHandles = TextNormalizer.extractHandles(line)
+            if (norm.contains("taches") || norm.contains("tasks") || norm.contains("compte") || norm.contains("account")) {
+                ownHandles.addAll(lineHandles)
+            }
+            if ((norm == "compte" || norm == "account") && i + 1 < combinedLines.size) {
+                ownHandles.addAll(TextNormalizer.extractHandles(combinedLines[i + 1]))
+            }
+        }
+
+        // Priority 1: handle after "Abonnement sur ..." or "En cours"
+        for (i in combinedLines.indices) {
+            val norm = TextNormalizer.normalize(combinedLines[i])
+            if (norm.startsWith("abonnement sur") || norm == "en cours") {
+                for (offset in 0..2) {
+                    val idx = i + offset
+                    if (idx < combinedLines.size) {
+                        val hit = TextNormalizer.extractHandles(combinedLines[idx]).firstOrNull { it !in ownHandles }
+                        if (hit != null) return hit
+                    }
+                }
+            }
+        }
+
+        // Priority 2: any @handle not belonging to the user's own account
+        val allHandles = TextNormalizer.extractHandles(combinedLines.joinToString(" "))
+        allHandles.firstOrNull { it !in ownHandles }?.let { return it }
+
+        // Priority 3: profile URL path (e.g., instagram.com/camerndlaz)
+        val urlMatch = Regex("""(?:instagram\.com|profile)/([a-zA-Z0-9._]{2,30})""", RegexOption.IGNORE_CASE)
+            .find(domainOrUrl)
+        val slug = urlMatch?.groupValues?.getOrNull(1)?.lowercase()
+        if (slug != null && slug !in setOf("p", "reel", "reels", "explore", "accounts", "stories", "tasks")) {
+            return "@$slug"
+        }
+
+        return allHandles.firstOrNull()
     }
 
     fun isDomainAuthorized(domainOrUrl: String, authorizedDomains: Set<String>): Boolean {

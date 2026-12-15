@@ -320,7 +320,24 @@ class BotCoordinator private constructor(private val appContext: Context) {
             minConfidenceOverride = _settings.value.ocrConfidenceThreshold
         )
 
-        val expectedHandle = current.currentTask?.targetHandle ?: match.detectedHandle.orEmpty()
+        // Keep the active task target @handle synchronized when viewing pr.social/tasks modals
+        val detectedHandle = match.detectedHandle
+        if (!detectedHandle.isNullOrBlank() &&
+            (snapshot.domainOrUrl.contains("pr.social", ignoreCase = true) ||
+                snapshot.domainOrUrl.contains("127.0.0.1") ||
+                snapshot.domainOrUrl.contains("localhost")) &&
+            match.detectedState in setOf(
+                BotState.TASK_AVAILABLE,
+                BotState.TASK_IN_PROGRESS,
+                BotState.TASK_DETAILS,
+                BotState.PAGE_LOADING,
+                BotState.ACTION_VERIFYING
+            )
+        ) {
+            stateMachine.trackActiveTaskHandle(detectedHandle, snapshot.domainOrUrl)
+        }
+
+        val expectedHandle = stateMachine.current().currentTask?.targetHandle ?: detectedHandle.orEmpty()
         val confirmedHandles = repository.getConfirmedHandles()
         val verification = if (expectedHandle.isNotBlank() &&
             match.detectedState in setOf(BotState.ACTION_REQUIRES_CONFIRMATION, BotState.TASK_ALREADY_DONE)
@@ -366,6 +383,12 @@ class BotCoordinator private constructor(private val appContext: Context) {
         if (verification != null && (verification.isProfileUnavailable || verification.isErrorPage || !verification.handleMatches)) {
             val safe = stateMachine.safeStop(verification.summaryFr, BotState.STOPPED)
             _machineState.value = safe
+            PrBotForegroundService.showAlertNotification(
+                appContext,
+                "PR Bot · Profil non conforme",
+                verification.summaryFr,
+                withConfirmActions = false
+            )
             repository.recordTaskResult(
                 taskTitle = current.currentTask?.taskType ?: "Vérification profil",
                 targetHandle = expectedHandle.ifBlank { "inconnu" },
@@ -384,6 +407,14 @@ class BotCoordinator private constructor(private val appContext: Context) {
             val confirmed = stateMachine.confirmTaskCompleted("Confirmation visuelle (${match.matchedText})")
             _machineState.value = confirmed
             stabilityGuard.resetAll()
+            PrBotForegroundService.clearAlertNotification(appContext)
+            if (confirmed.progress.sessionActive) {
+                PrBotForegroundService.startOrUpdate(
+                    appContext,
+                    "PR Bot · ${confirmed.state.labelFr}",
+                    "Confirmées : ${confirmed.progress.confirmedTasks}/${confirmed.progress.taskCap}"
+                )
+            }
             settingsRepository.updateSessionRuntime(confirmed.progress.confirmedTasks, confirmed.progress.sessionActive)
             repository.recordTaskResult(
                 taskTitle = current.currentTask?.taskType ?: "Abonnement",
@@ -422,6 +453,15 @@ class BotCoordinator private constructor(private val appContext: Context) {
         )
         _machineState.value = next
 
+        if (next.progress.sessionActive && next.state != current.state) {
+            val handleLabel = expectedHandle.ifBlank { snapshot.domainOrUrl.ifBlank { "Site cible" } }
+            PrBotForegroundService.startOrUpdate(
+                appContext,
+                "PR Bot · ${next.state.labelFr}",
+                "$handleLabel · ${next.progress.confirmedTasks}/${next.progress.taskCap}"
+            )
+        }
+
         val autoActionEligible = !match.requiresHumanConfirmation &&
             _settings.value.operatingMode == com.example.domain.model.OperatingMode.AUTHORIZED_AUTO &&
             match.targetCandidate != null &&
@@ -431,6 +471,28 @@ class BotCoordinator private constructor(private val appContext: Context) {
         if (match.requiresHumanConfirmation && match.targetCandidate != null) {
             stabilityGuard.resetAll()
             _pendingHumanConfirmation.value = match
+            if (next.state != current.state) {
+                PrBotForegroundService.showAlertNotification(
+                    appContext,
+                    "PR Bot · Validation (${expectedHandle.ifBlank { match.matchedText }})",
+                    match.decisionReason,
+                    withConfirmActions = true
+                )
+            }
+        } else if (next.state != current.state && next.state in setOf(
+                BotState.TASK_ALREADY_DONE,
+                BotState.CAPTCHA_OR_SECURITY_CHECK,
+                BotState.LOGIN_REQUIRED,
+                BotState.SESSION_EXPIRED,
+                BotState.PAUSED
+            )
+        ) {
+            PrBotForegroundService.showAlertNotification(
+                appContext,
+                "PR Bot · ${next.state.labelFr}",
+                match.decisionReason,
+                withConfirmActions = false
+            )
         } else if (autoActionEligible) {
             val verdict = stabilityGuard.evaluate(match)
             if (!verdict.isStable) {

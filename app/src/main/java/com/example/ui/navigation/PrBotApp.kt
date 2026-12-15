@@ -260,7 +260,7 @@ fun PrBotApp(viewModel: PrBotViewModel = viewModel()) {
                                 }
                                 viewModel.sendCommand(cmd)
                             },
-                            onLaunchLocalDemo = viewModel::launchLocalDemo,
+                            onOpenTargetSite = viewModel::openTargetSite,
                             onOpenAccessibilitySettings = viewModel::openAccessibilitySettings
                         )
                     }

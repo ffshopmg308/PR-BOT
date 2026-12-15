@@ -77,7 +77,7 @@ fun HomeScreen(
     accessibilityEnabled: Boolean,
     installedBrowsers: List<InstalledBrowser>,
     onCommand: (BotCommand) -> Unit,
-    onLaunchLocalDemo: () -> Unit,
+    onOpenTargetSite: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -197,7 +197,7 @@ fun HomeScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Activez-le dans Android pour lire l'écran en direct. Le mode démo reste testable ici.",
+                                    text = "Activez-le dans Android pour superviser pr.social et vérifier vos tâches en direct.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -353,15 +353,15 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OutlinedButton(
-                            onClick = onLaunchLocalDemo,
+                            onClick = onOpenTargetSite,
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
-                                .testTag("launch_demo_site_button")
+                                .testTag("open_target_site_button")
                         ) {
                             Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Démo locale")
+                            Text("Ouvrir le site")
                         }
 
                         OutlinedButton(
@@ -393,6 +393,7 @@ fun HomeScreen(
                         text = "Supervision en direct",
                         style = MaterialTheme.typography.titleMedium
                     )
+                    StatusRow("Site cible", settings.targetSiteUrl)
                     StatusRow("Navigateur choisi", selectedBrowserName)
                     StatusRow("Connexion réseau", telemetry.networkQualityLabel)
                     StatusRow(

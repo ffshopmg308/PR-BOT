@@ -64,9 +64,15 @@ class PrBotViewModel(application: Application) : AndroidViewModel(application) {
         coordinator.confirmHumanAction(approved)
     }
 
+    fun openTargetSite() {
+        val url = settings.value.targetSiteUrl.ifBlank { "https://pr.social/tasks" }
+        coordinator.openTargetInBrowser(url)
+        _statusBanner.value = "Ouverture directe du site : $url"
+    }
+
     fun launchLocalDemo() {
         val url = coordinator.startLocalDemoAndOpen()
-        _statusBanner.value = "Site de démonstration lancé : $url"
+        _statusBanner.value = "Site de test lancé : $url"
     }
 
     fun runScenario(scenarioId: String) {

@@ -49,6 +49,7 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("session_counter_value").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("start_button").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("stop_emergency_button").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("open_target_site_button").performScrollTo().assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_activity").performClick()
         composeTestRule.waitForIdle()

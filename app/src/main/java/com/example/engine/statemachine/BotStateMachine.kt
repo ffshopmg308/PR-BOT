@@ -263,6 +263,24 @@ class BotStateMachine(
         return current()
     }
 
+    fun trackActiveTaskHandle(handle: String, domain: String) {
+        val clean = handle.trim().lowercase()
+        if (clean.isEmpty()) return
+        val normalized = if (clean.startsWith("@")) clean else "@$clean"
+        if (snapshot.currentTask?.targetHandle?.equals(normalized, ignoreCase = true) == true) return
+        snapshot = snapshot.copy(
+            currentTask = TaskItem(
+                id = "live_${normalized.removePrefix("@")}",
+                platform = "Instagram",
+                taskType = "Abonnement sur Instagram",
+                targetHandle = normalized,
+                rewardText = "$0.002",
+                remainingSpots = 1,
+                profileUrl = domain
+            )
+        )
+    }
+
     fun onRecognitionState(
         detectedState: BotState,
         reason: String,

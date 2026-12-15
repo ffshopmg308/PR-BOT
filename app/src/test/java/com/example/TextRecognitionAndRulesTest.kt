@@ -212,4 +212,23 @@ class TextRecognitionAndRulesTest {
         val match = engine.analyze(snapshot, BotState.ACTION_VERIFYING, OperatingMode.AUTHORIZED_AUTO)
         assertEquals(BotState.ACTION_CONFIRMED, match.detectedState)
     }
+
+    @Test
+    fun `extracts target handle ciwas19 from pr social modal instead of own COMPTE handle joh_nah_308`() {
+        val snapshot = ScreenSnapshot(
+            packageName = "com.brave.browser",
+            domainOrUrl = "pr.social/tasks",
+            accessibilityElements = listOf(
+                AccessibilityElementSnapshot("1", "53 tâches · @joh_nah_308", "", "TextView", "", false, true, true, BoundingRect(80, 300, 600, 350)),
+                AccessibilityElementSnapshot("2", "Abonnement sur Instagram", "", "TextView", "", false, true, true, BoundingRect(160, 820, 800, 880)),
+                AccessibilityElementSnapshot("3", "@ciwas19", "", "TextView", "", false, true, true, BoundingRect(160, 890, 420, 940)),
+                AccessibilityElementSnapshot("4", "COMPTE", "", "TextView", "", false, true, true, BoundingRect(350, 1020, 560, 1060)),
+                AccessibilityElementSnapshot("5", "@joh_nah_308", "", "TextView", "", false, true, true, BoundingRect(350, 1080, 650, 1130)),
+                AccessibilityElementSnapshot("6", "Commencer · $0.002", "", "Button", "", true, true, true, BoundingRect(40, 1980, 1040, 2120))
+            ),
+            ocrResult = null
+        )
+        val match = engine.analyze(snapshot, BotState.TASK_DETAILS, OperatingMode.ASSISTED_CONFIRMATION)
+        assertEquals("@ciwas19", match.detectedHandle)
+    }
 }
