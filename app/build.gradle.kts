@@ -68,11 +68,25 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       all {
-        it.systemProperty(
-          "robolectric.dependency.repo.url",
-          "https://maven-central.storage-download.googleapis.com/maven2"
+        val roboDir = file(
+          "${System.getProperty("user.home")}/.m2/repository/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7"
         )
-        it.systemProperty("robolectric.dependency.repo.id", "google-maven-mirror")
+        val roboJar = file("${roboDir.absolutePath}/android-all-instrumented-16-robolectric-13921718-i7.jar")
+        if (roboJar.exists()) {
+          it.systemProperty("robolectric.offline", "true")
+          it.systemProperty("robolectric.dependency.dir", roboDir.absolutePath)
+        } else {
+          it.systemProperty(
+            "robolectric.dependency.repo.url",
+            "https://maven-central.storage-download.googleapis.com/maven2"
+          )
+          it.systemProperty("robolectric.dependency.repo.id", "google-maven-mirror")
+        }
+        it.testLogging {
+          events("failed", "skipped")
+          exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+          showStandardStreams = true
+        }
       }
     }
   }
