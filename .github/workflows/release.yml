@@ -40,7 +40,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare CI build prerequisites (.env, gradlew, debug.keystore)
+      - name: Cache Robolectric SDK jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-sdk36-13921718-i7
+
+      - name: Prepare CI build prerequisites (.env, gradlew, debug.keystore, Robolectric jar)
         run: |
           chmod +x gradlew
           [ -f .env ] || cp .env.example .env
@@ -52,6 +58,18 @@ jobs:
                 -keyalg RSA -keysize 2048 -validity 10000 \
                 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
             fi
+          fi
+          ROBO_DIR="$HOME/.m2/repository/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7"
+          if [ ! -f "$ROBO_DIR/android-all-instrumented-16-robolectric-13921718-i7.jar" ]; then
+            mkdir -p "$ROBO_DIR"
+            BASE="https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7"
+            for f in \
+              android-all-instrumented-16-robolectric-13921718-i7.jar \
+              android-all-instrumented-16-robolectric-13921718-i7.jar.sha512 \
+              android-all-instrumented-16-robolectric-13921718-i7.pom \
+              android-all-instrumented-16-robolectric-13921718-i7.pom.sha512; do
+              curl -fsSL "$BASE/$f" -o "$ROBO_DIR/$f"
+            done
           fi
 
       - name: Determine unique pre-release tag (b1, b2, b3, b++)
@@ -81,6 +99,11 @@ jobs:
           ./gradlew :app:testDebugUnitTest --stacktrace
           ./gradlew :app:lintDebug --stacktrace
           cd web && npm run lint && npm test && npm run build
+
+      - name: Print test failure details
+        if: failure()
+        run: |
+          find app/build/test-results -name "*.xml" -exec cat {} + || true
 
       - name: Configure persistent signing key if secrets exist
         id: signing
